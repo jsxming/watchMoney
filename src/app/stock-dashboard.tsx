@@ -30,6 +30,7 @@ import {
 } from "@ant-design/icons";
 import type { StockQuote } from "@/types/stock";
 import StockChart from "@/components/StockChart";
+import IndexBar from "@/components/IndexBar";
 import { useStockGroups } from "@/hooks/useStockGroups";
 
 const { Header, Content } = Layout;
@@ -241,6 +242,8 @@ export default function StockDashboard() {
           </Button>
         </Space>
       </Header>
+
+      <IndexBar />
 
       <Content style={{ padding: 24 }}>
         {/* Search results dropdown */}
