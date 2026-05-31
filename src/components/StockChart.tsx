@@ -266,7 +266,20 @@ export default function StockChart({
     });
     ro.observe(container);
 
+    // ── 注册 crosshair 移动监听 ──
+    const handler = (param: any) => {
+      if (param?.time && param.seriesData?.candlestick) {
+        const ct = param.seriesData.candlestick.time;
+        const found = priceData.find((p) => toTime(p.time) === ct);
+        if (found) setHoverPoint(found);
+      } else {
+        setHoverPoint(null);
+      }
+    };
+    chart.subscribeCrosshairMove(handler);
+
     return () => {
+      chart.unsubscribeCrosshairMove(handler);
       ro.disconnect();
       if (chartRef.current) {
         chartRef.current.remove();
@@ -293,29 +306,6 @@ export default function StockChart({
   const lastPoint = data?.priceData?.[data.priceData.length - 1];
   const [hoverPoint, setHoverPoint] = useState<typeof lastPoint | null>(null);
   const displayPoint = hoverPoint ?? lastPoint;
-
-  // 注册 crosshair 移动监听
-  useEffect(() => {
-    if (!chartRef.current || !data?.priceData) return;
-    const chart = chartRef.current;
-    const priceData = data.priceData;
-
-    const handler = (param: any) => {
-      if (param?.time && param.seriesData) {
-        // 从各 series 中找到当前时间点的数据
-        const candleData = param.seriesData?.candlestick;
-        if (candleData && priceData) {
-          const found = priceData.find((p: any) => toTime(p.time) === candleData.time);
-          if (found) setHoverPoint(found);
-        }
-      } else {
-        setHoverPoint(null); // 鼠标离开图表区域，回到默认
-      }
-    };
-
-    chart.subscribeCrosshairMove(handler);
-    return () => chart.unsubscribeCrosshairMove(handler);
-  }, [data]);
 
   const dp = displayPoint;
   console.log(data, '----------------------------------')
