@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchTencentAsGBK } from "@/lib/tencent";
 
-// 腾讯行情API - 稳定免费接口（用于查询A股实时行情）
 const TENCENT_QUOTE = "https://qt.gtimg.cn/q";
 
 function symbolToTencentCode(symbol: string): string {
@@ -11,73 +10,63 @@ function symbolToTencentCode(symbol: string): string {
   return `${prefix}${code}`;
 }
 
-/** 腾讯行情CSV字段:
- *  [1]=名称 [2]=代码 [3]=现价 [4]=昨收 [5]=今开
- *  [6]=成交量(手) ... [32]=涨跌额 [33]=涨跌幅(%) [34]=最高 [35]=最低
+/**
+ * @param raw 腾讯CSV
+ * [1]=名称 [3]=现价 [4]=昨收 [5]=今开
+ * [31]=涨跌额 [32]=涨跌幅(%) [33]=最高 [34]=最低
  */
 function parseTencentQuote(raw: string): Record<string, any> | null {
   if (!raw || !raw.includes("~")) return null;
-  const parts = raw.split("~");
+  const p = raw.split("~");
   return {
-    name: parts[1] || "",
-    code: parts[2] || "",
-    price: parseFloat(parts[3]) || 0,
-    previousClose: parseFloat(parts[4]) || 0,
-    open: parseFloat(parts[5]) || 0,
-    volume: parseInt(parts[6]?.replace(/,/g, "") || "0", 10) || 0,
-    change: parseFloat(parts[31]) || 0,
-    changePercent: parseFloat(parts[32]) || 0,
-    dayHigh: parseFloat(parts[33]) || 0,
-    dayLow: parseFloat(parts[34]) || 0,
+    name: p[1] || "",
+    code: p[2] || "",
+    price: parseFloat(p[3]) || 0,
+    previousClose: parseFloat(p[4]) || 0,
+    open: parseFloat(p[5]) || 0,
+    volume: parseInt(p[6]?.replace(/,/g, "") || "0", 10) || 0,
+    changeAmount: parseFloat(p[31]) || 0,
+    changePercent: parseFloat(p[32]) || 0,
+    dayHigh: parseFloat(p[33]) || 0,
+    dayLow: parseFloat(p[34]) || 0,
   };
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const symbolsParam = searchParams.get("symbols");
-
-  if (!symbolsParam) {
-    return NextResponse.json({ error: "请提供股票代码" }, { status: 400 });
-  }
+  if (!symbolsParam) return NextResponse.json({ error: "请提供股票代码" }, { status: 400 });
 
   const symbols = symbolsParam.split(",").map((s) => s.trim()).filter(Boolean);
 
   try {
     const codes = symbols.map(symbolToTencentCode).join(",");
-    const url = `${TENCENT_QUOTE}=${codes}`;
-
-    const text = await fetchTencentAsGBK(url);
-
-    // 腾讯返回的是多行 `v_sh600519="...";\nv_sz000001="...";` 格式
+    const text = await fetchTencentAsGBK(`${TENCENT_QUOTE}=${codes}`);
     const lines = text.split("\n").filter(Boolean);
     const results = [];
 
     for (const line of lines) {
       const match = line.match(/v_[a-z0-9]+="(.+?)";?$/);
       if (!match) continue;
-      const parsed = parseTencentQuote(match[1]);
-      if (parsed && parsed.code) {
+      const q = parseTencentQuote(match[1]);
+      if (q && q.code) {
         results.push({
-          symbol: parsed.code,
-          name: parsed.name || parsed.code,
-          price: parsed.price,
-          change: parsed.change,
-          changePercent: parsed.changePercent != null ? parsed.changePercent / 100 : null,
-          dayHigh: parsed.dayHigh,
-          dayLow: parsed.dayLow,
-          volume: parsed.volume,
-          previousClose: parsed.previousClose,
-          open: parsed.open,
+          symbol: q.code,
+          name: q.name || q.code,
+          price: q.price,
+          change: q.changeAmount,
+          changePercent: Math.round(q.changePercent * 10000) / 10000 / 100,
+          dayHigh: q.dayHigh,
+          dayLow: q.dayLow,
+          volume: q.volume,
+          previousClose: q.previousClose,
+          open: q.open,
         });
       }
     }
-
     return NextResponse.json({ results });
   } catch (error) {
     console.error("Stock quote error:", error);
-    return NextResponse.json(
-      { error: "获取行情失败，请稍后重试" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "获取行情失败" }, { status: 500 });
   }
 }

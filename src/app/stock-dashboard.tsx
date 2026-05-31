@@ -37,13 +37,13 @@ function getLevelColor(changePercent: number | undefined | null) {
   if (changePercent == null) return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
   const pct = changePercent * 100;
   if (pct >= 10) return { bg: "#b71c1c", text: "#fff", border: "#b71c1c" };
-  if (pct >= 5)  return { bg: "#d63030", text: "#fff", border: "#d63030" };
-  if (pct >= 3)  return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };
-  if (pct > 0)   return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };
+  if (pct >= 5) return { bg: "#d63030", text: "#fff", border: "#d63030" };
+  if (pct >= 3) return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };
+  if (pct > 0) return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };
   if (pct <= -10) return { bg: "#136b32", text: "#fff", border: "#136b32" };
-  if (pct <= -5)  return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };
-  if (pct <= -3)  return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };
-  if (pct < 0)    return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };
+  if (pct <= -5) return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };
+  if (pct <= -3) return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };
+  if (pct < 0) return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };
   return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
 }
 
