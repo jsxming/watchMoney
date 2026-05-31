@@ -1,0 +1,123 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  min-height: 100vh;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 48rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rem 4rem;
+  background: var(--background);
+
+  @media (min-width: 640px) {
+    align-items: flex-start;
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  text-align: center;
+
+  @media (min-width: 640px) {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+.title {
+  max-width: 20rem;
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 2.5rem;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+.description {
+  max-width: 28rem;
+  font-size: 1.125rem;
+  line-height: 2rem;
+  color: #525252;
+
+  a {
+    font-weight: 500;
+    color: var(--foreground);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+  }
+}
+
+.buttonPrimary {
+  display: flex;
+  height: 3rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: var(--foreground);
+  padding: 0 1.25rem;
+  color: var(--background);
+  text-decoration: none;
+  transition: background-color 0.2s;
+  box-sizing: border-box;
+
+  &:hover {
+    background: #383838;
+  }
+
+  @media (min-width: 768px) {
+    width: 158px;
+  }
+
+  img {
+    filter: invert(1);
+  }
+}
+
+.buttonSecondary {
+  display: flex;
+  height: 3rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0 1.25rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  color: var(--foreground);
+  box-sizing: border-box;
+
+  &:hover {
+    border-color: transparent;
+    background: rgba(0, 0, 0, 0.04);
+  }
+
+  @media (min-width: 768px) {
+    width: 158px;
+  }
+}
