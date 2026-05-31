@@ -1,7 +1,32 @@
 import { NextResponse } from "next/server";
-import YahooFinance from "yahoo-finance2";
 
-const yahooFinance = new YahooFinance();
+// 东方财富实时行情API - 免费公开接口
+const QUOTE_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get";
+
+const MARKET_MAP: Record<string, number> = {
+  SH: 1,
+  SZ: 0,
+};
+
+function symbolToSecId(symbol: string): string {
+  const upper = symbol.toUpperCase();
+  let marketType: number;
+  if (upper.startsWith("SH")) {
+    marketType = 1;
+    return `${marketType}.${upper.slice(2)}`;
+  } else if (upper.startsWith("SZ")) {
+    marketType = 0;
+    return `${marketType}.${upper.slice(2)}`;
+  }
+  // Auto-detect: SH for 6xx, 9xx; SZ for 0xx, 3xx, 2xx
+  const code = upper.replace(/\D/g, "");
+  if (code.startsWith("6") || code.startsWith("9")) {
+    marketType = 1;
+  } else {
+    marketType = 0;
+  }
+  return `${marketType}.${code}`;
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -14,25 +39,27 @@ export async function GET(request: Request) {
   const symbols = symbolsParam.split(",").map((s) => s.trim()).filter(Boolean);
 
   try {
-    const quotes = (await yahooFinance.quote(symbols)) as any;
+    const secids = symbols.map(symbolToSecId).join(",");
+    const url = `${QUOTE_URL}?fltt=2&fields=f2,f3,f4,f5,f6,f12,f14,f15,f16,f17,f18&secids=${secids}`;
 
-    const results = (Array.isArray(quotes) ? quotes : [quotes]).map(
-      (q: any) => ({
-        symbol: q.symbol,
-        name: q.shortName || q.longName || q.symbol,
-        price: q.regularMarketPrice,
-        change: q.regularMarketChange,
-        changePercent: q.regularMarketChangePercent,
-        currency: q.currency,
-        marketState: q.marketState,
-        dayHigh: q.regularMarketDayHigh,
-        dayLow: q.regularMarketDayLow,
-        volume: q.regularMarketVolume,
-        marketCap: q.marketCap,
-        previousClose: q.regularMarketPreviousClose,
-        open: q.regularMarketOpen,
-      })
-    );
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    const data = await res.json();
+    const items = data?.data?.diff || [];
+
+    const results = items.map((item: any) => ({
+      symbol: item.f12,
+      name: item.f14 || item.f12,
+      price: item.f2,
+      change: item.f4,
+      changePercent: item.f3 != null ? item.f3 / 100 : null,
+      dayHigh: item.f15,
+      dayLow: item.f16,
+      volume: item.f5,
+      previousClose: item.f18,
+      open: item.f17,
+    }));
 
     return NextResponse.json({ results });
   } catch (error) {

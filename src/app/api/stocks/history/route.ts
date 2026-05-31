@@ -1,7 +1,26 @@
 import { NextResponse } from "next/server";
-import YahooFinance from "yahoo-finance2";
 
-const yahooFinance = new YahooFinance();
+// 东方财富K线API - 免费公开接口
+const KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get";
+
+// 东方财富实时行情API
+const QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get";
+
+function symbolToSecId(symbol: string): string {
+  const upper = symbol.toUpperCase();
+  if (upper.startsWith("SH")) return `1.${upper.slice(2)}`;
+  if (upper.startsWith("SZ")) return `0.${upper.slice(2)}`;
+  const code = upper.replace(/\D/g, "");
+  return code.startsWith("6") || code.startsWith("9") ? `1.${code}` : `0.${code}`;
+}
+
+const RANGE_MAP: Record<string, { klt: number; fqt: number; days: number; limit: number }> = {
+  "1d":  { klt: 5,  fqt: 1, days: 1,  limit: 289 },  // 5分钟线
+  "5d":  { klt: 15, fqt: 1, days: 5,  limit: 289 },  // 15分钟线
+  "1mo": { klt: 30, fqt: 1, days: 30, limit: 480 },  // 30分钟线
+  "3mo": { klt: 101, fqt: 1, days: 90, limit: 180 }, // 日K
+  "1y":  { klt: 101, fqt: 1, days: 365, limit: 365 },// 日K
+};
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -12,44 +31,49 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "请提供股票代码" }, { status: 400 });
   }
 
-  const rangeMap: Record<string, { period: string; interval: string }> = {
-    "1d": { period: "1d", interval: "5m" },
-    "5d": { period: "5d", interval: "15m" },
-    "1mo": { period: "1mo", interval: "30m" },
-    "3mo": { period: "3mo", interval: "1d" },
-    "1y": { period: "1y", interval: "1d" },
-  };
-
-  const config = rangeMap[range] || rangeMap["1d"];
+  const config = RANGE_MAP[range] || RANGE_MAP["1d"];
+  const secid = symbolToSecId(symbol);
+  const end = Math.floor(Date.now() / 1000);
+  const begin = end - config.days * 24 * 60 * 60;
 
   try {
-    const result = (await yahooFinance.chart(symbol, {
-      period1: getPeriodStart(config.period),
-      interval: config.interval as any,
-    })) as any;
+    // 获取K线数据
+    const klineUrl = `${KLINE_URL}?secid=${secid}&ut=fa5fd1943c7b386f172d6893dbbd3c0a&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=${config.klt}&fqt=${config.fqt}&beg=${begin}&end=${end}&lmt=${config.limit}`;
 
-    const quotes = result.quotes || [];
+    const res = await fetch(klineUrl, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    const data = await res.json();
+    const klineData = data?.data?.klines || [];
 
-    const priceData = quotes
-      .filter((q: any) => q.close !== null)
-      .map((q: any) => ({
-        time: new Date((q.date as any).getTime?.() || q.date).toISOString(),
-        open: q.open,
-        high: q.high,
-        low: q.low,
-        close: q.close,
-        volume: q.volume,
-      }));
+    const priceData = klineData
+      .filter((k: string) => k)
+      .map((k: string) => {
+        const parts = k.split(",");
+        return {
+          time: parts[0],
+          open: parseFloat(parts[1]),
+          close: parseFloat(parts[2]),
+          high: parseFloat(parts[3]),
+          low: parseFloat(parts[4]),
+          volume: parseFloat(parts[5]),
+        };
+      });
 
     // 获取当前实时报价
-    const quote = await yahooFinance.quote(symbol);
+    const quoteUrl = `${QUOTE_URL}?secid=${secid}&ut=fa5fd1943c7b386f172d6893dbbd3c0a&fields=f2,f3,f4,f12,f14,f15,f16,f17,f18`;
+    const quoteRes = await fetch(quoteUrl, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    const quoteData = await quoteRes.json();
+    const q = quoteData?.data || {};
 
     return NextResponse.json({
       symbol,
-      currentPrice: (quote as any).regularMarketPrice,
-      change: (quote as any).regularMarketChange,
-      changePercent: (quote as any).regularMarketChangePercent,
-      name: (quote as any).shortName || (quote as any).longName || symbol,
+      currentPrice: q.f2,
+      change: q.f4,
+      changePercent: q.f3 != null ? q.f3 / 100 : null,
+      name: q.f14 || symbol,
       priceData,
     });
   } catch (error) {
@@ -59,17 +83,4 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
-}
-
-function getPeriodStart(period: string): Date {
-  const now = new Date();
-  const map: Record<string, number> = {
-    "1d": 1,
-    "5d": 5,
-    "1mo": 30,
-    "3mo": 90,
-    "1y": 365,
-  };
-  const days = map[period] || 1;
-  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 }
