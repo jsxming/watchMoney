@@ -41,13 +41,13 @@ function getLevelColor(changePercent: number | undefined | null) {
   if (changePercent == null) return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
   const pct = changePercent * 100; // 转为百分数
   if (pct >= 10) return { bg: "#b71c1c", text: "#fff", border: "#b71c1c" };       // 涨停
-  if (pct >= 5)  return { bg: "#d63030", text: "#fff", border: "#d63030" };       // >=5% <10%
-  if (pct >= 3)  return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };       // >=3% <5%
-  if (pct > 0)   return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };     // <3% 涨
+  if (pct >= 5) return { bg: "#d63030", text: "#fff", border: "#d63030" };       // >=5% <10%
+  if (pct >= 3) return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };       // >=3% <5%
+  if (pct > 0) return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };     // <3% 涨
   if (pct <= -10) return { bg: "#136b32", text: "#fff", border: "#136b32" };      // 跌停
   if (pct <= -5) return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };       // >=5% <10%
   if (pct <= -3) return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };       // >=3% <5%
-  if (pct < 0)   return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };     // <3% 跌
+  if (pct < 0) return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };     // <3% 跌
   return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
 }
 
@@ -201,6 +201,52 @@ export default function StockDashboard() {
   };
 
   const activeGroupObj = groups.find((g) => g.id === activeGroup);
+
+  /** 渲染股票网格 */
+  const renderStockGrid = () => {
+    if (activeSymbols.length === 0) {
+      return (
+        <Card>
+          <Empty
+            description={
+              <Space orientation="vertical" align="center">
+                <Text type="secondary">暂无股票，请在上方搜索并添加</Text>
+              </Space>
+            }
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          />
+        </Card>
+      );
+    }
+
+    return (
+      <><div
+        style={{
+          display: "flex", alignItems: "center", justifyContent: "center",
+          gap: 0, marginBottom: 12, fontSize: 11, color: "#888",
+        }}
+      >
+        <span style={{ marginRight: 8 }}>跌</span>
+        {[-10, -5, -3, 0, 3, 5, 10].map((v) => {
+          const c = getLevelColor(v / 100);
+          return <div key={v} style={{ width: 28, height: 12, background: c.bg }} />;
+        })}
+        <span style={{ marginLeft: 8 }}>涨</span>
+        <span style={{ marginLeft: 16, color: "#bbb" }}>
+          {["<-10%", "-5%", "-3%", "0%", "3%", "5%", "10%->"].join(" | ")}
+        </span>
+      </div>
+
+      <RenderCards
+        symbols={activeSymbols}
+        quotes={quotes}
+        hoveredSymbol={hoveredSymbol}
+        onShowChart={showChart}
+        onRemove={handleRemoveStock}
+        onHover={setHoveredSymbol}
+      /></>
+    );
+  };
 
   return (
     <Layout style={{ minHeight: "100vh", background: "#f5f5f5" }}>
@@ -391,165 +437,7 @@ export default function StockDashboard() {
             )}
           </div>
 
-          {activeSymbols.length === 0 ? (
-            <Card>
-              <Empty
-                description={
-                  <Space orientation="vertical" align="center">
-                    <Text type="secondary">暂无股票，请在上方搜索并添加</Text>
-                  </Space>
-                }
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-              />
-            </Card>
-          ) : (
-            <Row gutter={[12, 12]}>
-              {activeSymbols.map((sym) => {
-                const q = quotes[sym];
-                const cp = q?.changePercent ?? 0;
-                const pct = cp * 100;
-                const level = getLevelColor(cp);
-                const isHovered = hoveredSymbol === sym;
-
-                return (
-                  <Col key={sym} xs={12} sm={8} md={6} lg={4} xl={4}>
-                    <div
-                      onClick={() => showChart(sym)}
-                      onMouseEnter={() => setHoveredSymbol(sym)}
-                      onMouseLeave={() => setHoveredSymbol(null)}
-                      style={{
-                        background: isHovered ? level.bg : "#fff",
-                        borderRadius: 8,
-                        border: `1px solid ${isHovered ? level.border : "#f0f0f0"}`,
-                        padding: "14px 12px",
-                        cursor: "pointer",
-                        transition: "all 0.2s ease",
-                        transform: isHovered ? "translateY(-2px)" : "none",
-                        boxShadow: isHovered
-                          ? `0 4px 12px ${level.border}44`
-                          : "none",
-                        position: "relative",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {/* 涨跌背景条（顶部色条） */}
-                      <div
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 3,
-                          background: level.bg,
-                        }}
-                      />
-
-                      {/* 删除按钮 */}
-                      <div
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveStock(sym);
-                        }}
-                        style={{
-                          position: "absolute",
-                          top: 6,
-                          right: 8,
-                          color: "#ccc",
-                          fontSize: 12,
-                          cursor: "pointer",
-                          lineHeight: 1,
-                          display: isHovered ? "block" : "none",
-                        }}
-                      >
-                        ✕
-                      </div>
-
-                      {/* 代码 + 名称 */}
-                      <div style={{ marginBottom: 8 }}>
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            fontSize: 14,
-                            color: level.text === "#fff" ? "#fff" : "#333",
-                            fontFamily: "monospace",
-                          }}
-                        >
-                          {sym}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 11,
-                            color: "#999",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            marginTop: 2,
-                          }}
-                        >
-                          {q?.name || sym}
-                        </div>
-                      </div>
-
-                      {/* 价格 */}
-                      <div
-                        style={{
-                          fontSize: 20,
-                          fontWeight: 700,
-                          fontVariantNumeric: "tabular-nums",
-                          marginBottom: 2,
-                        }}
-                      >
-                        <span style={{ color: level.text === "#fff" ? "#fff" : level.bg }}>
-                          {q?.price != null ? q.price.toFixed(2) : "-"}
-                        </span>
-                      </div>
-
-                      {/* 涨跌幅 */}
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 4,
-                        }}
-                      >
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 2,
-                            padding: "1px 6px",
-                            borderRadius: 4,
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: "#fff",
-                            background: level.bg,
-                          }}
-                        >
-                          {cp >= 0 ? (
-                            <CaretUpOutlined />
-                          ) : (
-                            <CaretDownOutlined />
-                          )}
-                          {cp >= 0 ? "+" : ""}
-                          {pct.toFixed(2)}%
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "#aaa",
-                          }}
-                        >
-                          {q?.change != null
-                            ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}`
-                            : "-"}
-                        </span>
-                      </div>
-                    </div>
-                  </Col>
-                );
-              })}
-            </Row>
-          )}
+          {renderStockGrid()}
         </div>
       </Content>
 
@@ -580,5 +468,97 @@ export default function StockDashboard() {
         />
       </Modal>
     </Layout>
+  );
+}
+
+/** ─── 热力图方块组件 ─── */
+function RenderCards({
+  symbols,
+  quotes,
+  hoveredSymbol,
+  onShowChart,
+  onRemove,
+  onHover,
+}: {
+  symbols: string[];
+  quotes: Record<string, StockQuote>;
+  hoveredSymbol: string | null;
+  onShowChart: (s: string) => void;
+  onRemove: (s: string) => void;
+  onHover: (s: string | null) => void;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 2,
+        borderRadius: 6,
+        overflow: "hidden",
+      }}
+    >
+      {symbols.map((sym) => {
+        const q = quotes[sym];
+        const cp = q?.changePercent ?? 0;
+        const pct = cp * 100;
+        const level = getLevelColor(cp);
+        const isHovered = hoveredSymbol === sym;
+
+        return (
+          <div
+            key={sym}
+            onClick={() => onShowChart(sym)}
+            onMouseEnter={() => onHover(sym)}
+            onMouseLeave={() => onHover(null)}
+            style={{
+              position: "relative",
+              width: "calc(10% - 2px)",
+              minWidth: 80,
+              aspectRatio: "1 / 1",
+              background: isHovered ? level.border : level.bg,
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              opacity: isHovered ? 0.9 : 1,
+            }}
+          >
+            {/* 删除按钮 */}
+            <div
+              onClick={(e) => { e.stopPropagation(); onRemove(sym); }}
+              style={{
+                position: "absolute", top: 2, right: 4,
+                color: "rgba(255,255,255,0.6)", fontSize: 11,
+                cursor: "pointer", lineHeight: 1,
+                display: isHovered ? "block" : "none", zIndex: 2,
+              }}
+            >✕</div>
+
+            {/* 股票代码 */}
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "monospace", lineHeight: 1.3, textShadow: "0 1px 2px rgba(0,0,0,0.2)" }}>
+              {sym}
+            </div>
+
+            {/* 股票名称 */}
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.8)", lineHeight: 1.2, marginTop: 1, textShadow: "0 1px 2px rgba(0,0,0,0.15)", maxWidth: "90%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {q?.name || sym}
+            </div>
+
+            {/* 涨跌幅 */}
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginTop: 4, fontVariantNumeric: "tabular-nums", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {cp >= 0 ? "+" : ""}{pct.toFixed(2)}%
+            </div>
+
+            {/* 涨跌额 */}
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.7)", marginTop: 1 }}>
+              {q?.change != null ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}` : ""}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
