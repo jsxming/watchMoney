@@ -235,7 +235,7 @@ export default function StockDashboard() {
                       <Button type="text" danger size="small" icon={<DeleteOutlined />} />
                     </Popconfirm>
                   }
-                  style={{ width: 380, flex: "1 1 360px", minWidth: 320 }}
+                  style={{ width: 450, flex: "1 1 360px", minWidth: 400 }}
                   styles={{ body: { padding: 0 } }}
                 >
                   {syms.length === 0 ? (
