@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Layout,
   Typography,
@@ -70,21 +70,31 @@ export default function StockDashboard() {
   const [newGroupName, setNewGroupName] = useState("");
 
   // ── 收集所有分组的股票（去重） ──
-  const allSymbols = Array.from(new Set(groups.flatMap((g) => g.symbols)));
+  const allSymbols = useMemo(
+    () => Array.from(new Set(groups.flatMap((g) => g.symbols))),
+    [groups]
+  );
 
   // ── 拉取行情 ──
   const fetchQuotes = useCallback(async () => {
     if (allSymbols.length === 0) { setQuotes({}); return; }
     setLoading(true);
     try {
-      const res = await fetch(`/api/stocks/quote?symbols=${allSymbols.join(",")}`);
+      const controller = new AbortController();
+      const res = await fetch(`/api/stocks/quote?symbols=${allSymbols.join(",")}`, {
+        signal: AbortSignal.timeout(8000),
+      });
       const data = await res.json();
       if (data.results) {
         const map: Record<string, StockQuote> = {};
         data.results.forEach((q: StockQuote) => { map[q.symbol] = q; });
         setQuotes(map);
       }
-    } catch { message.error("获取行情失败"); }
+    } catch {
+      if (allSymbols.length > 0) {
+        message.warning("行情获取失败，下次自动重试");
+      }
+    }
     finally { setLoading(false); }
   }, [allSymbols]);
 
@@ -97,6 +107,7 @@ export default function StockDashboard() {
 
   // ── 搜索（300ms防抖） ──
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFetchingRef = useRef(false);
   const handleSearch = useCallback((query: string) => {
     setSearchText(query);
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);

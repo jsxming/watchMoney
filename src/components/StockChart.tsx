@@ -289,10 +289,12 @@ export default function StockChart({
     };
   }, [data, visible, range]);
 
-  const isPositive = (data?.change ?? 0) >= 0;
+  const cv = data?.change;
+  const cp = data?.changePercent;
+  const safeCv = cv ?? 0;
+  const safeCp = cp ?? 0;
+  const isPositive = safeCv >= 0;
   const color = isPositive ? C.up : C.down;
-  const cv = data?.change ?? 0;
-  const cp = data?.changePercent ?? 0;
 
   const maLegends = [
     { label: "MA5", color: C.ma5 },
@@ -313,7 +315,7 @@ export default function StockChart({
                 {isPositive ? <CaretUpOutlined /> : <CaretDownOutlined />}
                 <span style={{ marginLeft: 4 }}>
                   {isPositive ? "+" : ""}
-                  {cv.toFixed(2)} ({(cp * 100).toFixed(2)}%)
+                  {(safeCv).toFixed(2)} ({(safeCp * 100).toFixed(2)}%)
                 </span>
               </Tag>
             </>
@@ -369,11 +371,11 @@ export default function StockChart({
                 }}
               >
                 {isPositive ? "+" : ""}
-                {cv.toFixed(2)}
+                {safeCv.toFixed(2)}
               </span>
               <span style={{ color, fontSize: 14, marginLeft: 4 }}>
                 {isPositive ? "+" : ""}
-                {(cp * 100).toFixed(2)}%
+                {(safeCp * 100).toFixed(2)}%
               </span>
             </div>
 

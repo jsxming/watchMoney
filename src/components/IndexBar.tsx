@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Spin, Tag } from "antd";
 import { CaretUpOutlined, CaretDownOutlined, MinusOutlined } from "@ant-design/icons";
 import type { IndexQuote, } from "@/lib/indices";
 import { MAJOR_INDICES } from "@/lib/indices";
 
 export default function IndexBar() {
-    const [indices, setIndices] = useState<IndexQuote[]>([]);
-    const [loading, setLoading] = useState(true);
+  const [indices, setIndices] = useState<IndexQuote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const fetchedRef = useRef(false);
 
-    useEffect(() => {
-        fetch("/api/stocks/indices")
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+    fetch("/api/stocks/indices")
             .then((r) => r.json())
             .then((d) => {
                 if (d.results) setIndices(d.results);
