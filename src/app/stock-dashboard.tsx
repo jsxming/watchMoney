@@ -175,7 +175,7 @@ export default function StockDashboard() {
         </div>
         <Space>
           <Input placeholder="搜索股票代码或名称…" prefix={<SearchOutlined />} value={searchText}
-            onChange={(e) => handleSearch(e.target.value)} style={{ width: 320 }} allowClear />
+            onChange={(e) => handleSearch(e.target.value)} className={styles.searchInput} allowClear />
           <Button icon={<FolderAddOutlined />} onClick={() => setGroupModalOpen(true)}>新建分组</Button>
           <Button icon={<ReloadOutlined />} onClick={fetchQuotes}>刷新</Button>
         </Space>
@@ -193,12 +193,10 @@ export default function StockDashboard() {
                 <Tag
                   key={g.id}
                   color={selectedGroupId === g.id ? g.color : undefined}
-                  style={{
-                    cursor: "pointer",
-                    padding: "2px 10px",
-                    fontSize: 12,
-                    border: selectedGroupId === g.id ? `2px solid ${g.color}` : undefined,
-                  }}
+                  className={cx(styles.searchGroupTag, {
+                    [styles.searchGroupTagActive]: selectedGroupId === g.id,
+                  })}
+                  style={{ borderColor: selectedGroupId === g.id ? g.color : undefined }}
                   onClick={() => setSelectedGroupId(g.id)}
                 >
                   {g.name}
@@ -259,7 +257,7 @@ export default function StockDashboard() {
                       <Button type="text" danger size="small" icon={<DeleteOutlined />} />
                     </Popconfirm>
                   }
-                  style={{ width: 450, flex: "1 1 360px", minWidth: 400 }}
+                  className={styles.groupCard}
                   styles={{ body: { padding: 0 } }}
                 >
                   {syms.length === 0 ? (
@@ -273,8 +271,9 @@ export default function StockDashboard() {
                         const level = getLevelColor(cp);
                         const isUp = cp >= 0;
                         return (
-                          <div key={sym} className={styles.stockItem}
-                            style={{ borderBottom: idx < syms.length - 1 ? "1px solid #f5f5f5" : "none" }}
+                          <div key={sym} className={cx(styles.stockItem, {
+                            [styles.stockItemLast]: idx >= syms.length - 1,
+                          })}
                           >
                             <div onClick={() => showChart(sym)}>
                               <div className={styles.stockName}>{q?.name || sym}</div>
@@ -287,7 +286,7 @@ export default function StockDashboard() {
                             <div className={styles.stockChange} style={{ color: isUp ? U.up : U.down }}>
                               {q?.change != null ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}` : "-"}
                             </div>
-                            <div className={styles.stockPercent} style={{ background: level.bg }}>
+                            <div className={styles.stockPercent} style={{ background: level.bg, color: level.text }}>
                               {isUp ? "+" : ""}{pct.toFixed(2)}%
                             </div>
                             <Popconfirm title="从分组移除？" onConfirm={() => handleRemoveSymbolFromGroup(group.id, sym)}
@@ -312,7 +311,7 @@ export default function StockDashboard() {
             <span className={styles.legendLabel}>跌</span>
             {[-10, -5, -3, 0, 3, 5, 10].map((v) => {
               const c = getLevelColor(v / 100);
-              return <div key={v} className={styles.legendBlock} style={{ background: c.bg }} />;
+              return <div key={v} className={styles.legendBlock} style={{ background: c.bg, borderColor: c.border }} />;
             })}
             <span className={styles.legendLabelRight}>涨</span>
             <span className={styles.legendRange}>{"<-10% | -5% | -3% | 0% | 3% | 5% | 10%->"}</span>

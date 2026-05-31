@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { AutoComplete, Button, message } from "antd";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 import type { StockInfo } from "@/types/stock";
+import cStyles from "./StockSearch.module.less";
 
 interface StockSearchProps {
   onAdd: (symbol: string, name: string) => void;
@@ -30,25 +31,10 @@ export default function StockSearch({ onAdd }: StockSearchProps) {
           data.results.map((stock: StockInfo) => ({
             value: stock.symbol,
             label: (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "4px 0",
-                }}
-              >
+              <div className={cStyles.searchDropdown}>
                 <div>
-                  <strong>{stock.symbol}</strong>
-                  <span
-                    style={{
-                      marginLeft: 8,
-                      color: "#888",
-                      fontSize: 12,
-                    }}
-                  >
-                    {stock.name}
-                  </span>
+                  <span className={cStyles.searchDropdownCode}>{stock.symbol}</span>
+                  <span className={cStyles.searchDropdownName}>{stock.name}</span>
                 </div>
                 <Button
                   size="small"
@@ -58,6 +44,7 @@ export default function StockSearch({ onAdd }: StockSearchProps) {
                     e.stopPropagation();
                     onAdd(stock.symbol, stock.name);
                   }}
+                  className={cStyles.searchDropdownBtn}
                 >
                   添加
                 </Button>
@@ -75,7 +62,7 @@ export default function StockSearch({ onAdd }: StockSearchProps) {
 
   return (
     <AutoComplete
-      style={{ width: "100%" }}
+      className={cStyles.searchInput}
       options={options}
       onSearch={handleSearch}
       onSelect={() => { }}

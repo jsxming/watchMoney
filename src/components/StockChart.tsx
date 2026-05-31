@@ -302,24 +302,24 @@ export default function StockChart({
     { label: "MA60", color: C.ma60 },
   ];
 
+
   // ── 被选中（鼠标悬浮）的数据点，默认取最新一条 ──
   const lastPoint = data?.priceData?.[data.priceData.length - 1];
   const [hoverPoint, setHoverPoint] = useState<typeof lastPoint | null>(null);
   const displayPoint = hoverPoint ?? lastPoint;
 
   const dp = displayPoint;
-  console.log(data, '----------------------------------')
   return (
     <Modal
       title={
-        <Space style={{ fontSize: 16 }}>
+        <Space className={cStyles.modalTitle}>
           {data ? (
             <>
-              <span style={{ fontWeight: 600 }}>{data.name}</span>
+              <span className={cStyles.stockName}>{data.name}</span>
               <Tag>{data.symbol}</Tag>
               <Tag color={isPositive ? "red" : "green"}>
                 {isPositive ? <CaretUpOutlined /> : <CaretDownOutlined />}
-                <span style={{ marginLeft: 4 }}>
+                <span className={cStyles.tagChange}>
                   {isPositive ? "+" : ""}
                   {(safeCv).toFixed(2)} ({(safeCp * 100).toFixed(2)}%)
                 </span>
@@ -349,13 +349,13 @@ export default function StockChart({
           {/* ---- 头部：价格 + 均线图例 + 周期切换 ---- */}
           <div className={cStyles.headerRow}>
             <div>
-              <span style={{ fontSize: 28, fontWeight: 700, color, fontVariantNumeric: "tabular-nums" }}>
+              <span className={cStyles.priceSection} style={{ color }}>
                 {data.currentPrice?.toFixed(2) ?? "-"}
               </span>
-              <span style={{ color, fontSize: 14, marginLeft: 12, fontWeight: 500 }}>
+              <span className={cStyles.priceChange} style={{ color }}>
                 {isPositive ? "+" : ""}{safeCv.toFixed(2)}
               </span>
-              <span style={{ color, fontSize: 14, marginLeft: 4 }}>
+              <span className={cStyles.pricePercent} style={{ color }}>
                 {isPositive ? "+" : ""}{(safeCp * 100).toFixed(2)}%
               </span>
             </div>
@@ -393,7 +393,7 @@ export default function StockChart({
             <DataItem label="最低" value={dp?.low?.toFixed(2)} color={C.down} />
             <DataItem label="收盘" value={dp?.close?.toFixed(2)} />
             <DataItem label="成交量" value={dp?.volume?.toLocaleString()} />
-            <DataItem label="时间" value={dp?.time?.slice(0,10)} />
+            <DataItem label="时间" value={dp?.time?.slice(0, 10)} />
           </div>
 
           {/* ---- K线图表 ---- */}
@@ -404,7 +404,7 @@ export default function StockChart({
 
         </div>
       ) : (
-        <div style={{ textAlign: "center", padding: 120, color: "#999" }}>
+        <div className={cStyles.emptyState}>
           暂无数据
         </div>
       )}
