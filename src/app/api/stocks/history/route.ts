@@ -92,9 +92,12 @@ export async function GET(request: Request) {
     const currentQuoteUrl = `${TENCENT_QUOTE}=${tsCode}`;
     try {
       const text = await fetchTencentAsGBK(currentQuoteUrl);
-      const match = text.match(/v_[a-z0-9]+="(.+?)";?$/);
-      if (match) {
-        const q = parseTencentQuote(match[1]);
+      // 逐行匹配（与quote路由一致），避免$锚定末尾换行问题
+      const qLines = text.split("\n").filter(Boolean);
+      for (const qLine of qLines) {
+        const m = qLine.match(/v_[a-z0-9]+="(.+?)";?$/);
+        if (!m) continue;
+        const q = parseTencentQuote(m[1]);
         if (q && q.price > 0) {
           currentPrice = q.price;
           change = q.change || (currentPrice - firstClose);
@@ -102,6 +105,7 @@ export async function GET(request: Request) {
             ? q.changePercent / 100
             : (firstClose > 0 ? (currentPrice - firstClose) / firstClose : 0);
           name = q.name || symbol;
+          break;
         }
       }
     } catch {
