@@ -1,25 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { Modal, Spin, Segmented, Tag, Button, Space } from "antd";
 import {
-  Modal,
-  Spin,
-  Statistic,
-  Segmented,
-  Descriptions,
-  Tag,
-} from "antd";
-import { CaretUpOutlined, CaretDownOutlined } from "@ant-design/icons";
+  CaretUpOutlined,
+  CaretDownOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
-import type { StockHistory, PricePoint } from "@/types/stock";
+  createChart,
+  CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
+  type IChartApi,
+  type Time,
+  CrosshairMode,
+} from "lightweight-charts";
+import type { StockHistory } from "@/types/stock";
 
 interface StockChartProps {
   symbol: string | null;
@@ -27,171 +24,451 @@ interface StockChartProps {
   onClose: () => void;
 }
 
-export default function StockChart({ symbol, visible, onClose }: StockChartProps) {
+/** 招商证券风格配色 */
+const C = {
+  up: "#eb3b3b",
+  down: "#27aa5a",
+  volumeUp: "rgba(235,59,59,0.25)",
+  volumeDown: "rgba(39,170,90,0.25)",
+  ma5: "#febe3d",
+  ma10: "#3b7bf5",
+  ma20: "#ab6bc9",
+  ma60: "#999",
+  grid: "#e8e8e8",
+  text: "#666",
+  crosshair: "#888",
+};
+
+/** 时间字符串 → lightweight-charts Time */
+function toTime(t: string): Time {
+  const c = t.replace(/[-:\s]/g, "");
+  if (c.length >= 8) {
+    return `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}` as Time;
+  }
+  return /^\d{4}-\d{2}-\d{2}/.test(t) ? (t.slice(0, 10) as Time) : (t as Time);
+}
+
+/** 计算简单移动平均线 */
+function calcMA(arr: number[], period: number): (number | null)[] {
+  const r: (number | null)[] = [];
+  for (let i = 0; i < arr.length; i++) {
+    if (i < period - 1) {
+      r.push(null);
+    } else {
+      let s = 0;
+      for (let j = i - period + 1; j <= i; j++) s += arr[j];
+      r.push(Math.round((s / period) * 100) / 100);
+    }
+  }
+  return r;
+}
+
+/** 数据项展示 */
+function DataItem({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value?: string;
+  color?: string;
+}) {
+  return (
+    <div
+      style={{
+        padding: "4px 8px",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+      }}
+    >
+      <span style={{ color: "#999", marginBottom: 2, fontSize: 11 }}>
+        {label}
+      </span>
+      <span
+        style={{
+          color: color ?? "#333",
+          fontWeight: 600,
+          fontVariantNumeric: "tabular-nums",
+          fontSize: 13,
+        }}
+      >
+        {value ?? "-"}
+      </span>
+    </div>
+  );
+}
+
+export default function StockChart({
+  symbol,
+  visible,
+  onClose,
+}: StockChartProps) {
   const [data, setData] = useState<StockHistory | null>(null);
   const [loading, setLoading] = useState(false);
-  const [range, setRange] = useState("1d");
+  const [range, setRange] = useState("daily");
+  const [error, setError] = useState<string | null>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+
+  const fetchData = useCallback(async () => {
+    if (!symbol) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/stocks/history?symbol=${symbol}&range=${range}`
+      );
+      const d = await res.json();
+      if (d?.error) {
+        setError(d.error);
+        setData(null);
+      } else if (d?.priceData?.length) {
+        setData(d);
+      } else {
+        setError("暂无数据");
+        setData(null);
+      }
+    } catch {
+      setError("数据加载失败");
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [symbol, range]);
 
   useEffect(() => {
-    if (!symbol || !visible) return;
+    if (symbol && visible) fetchData();
+  }, [symbol, visible, fetchData]);
 
-    setLoading(true);
-    fetch(`/api/stocks/history?symbol=${symbol}&range=${range}`)
-      .then((res) => res.json())
-      .then((d) => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, [symbol, visible, range]);
+  // ---------- 渲染K线图 ----------
+  useEffect(() => {
+    if (!visible || !data || !containerRef.current) return;
 
-  const formatTime = (iso: string) => {
-    const d = new Date(iso);
-    if (range === "1d") {
-      return d.toLocaleTimeString("zh-CN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+    if (chartRef.current) {
+      chartRef.current.remove();
+      chartRef.current = null;
     }
-    return d.toLocaleDateString("zh-CN", {
-      month: "short",
-      day: "numeric",
+
+    const container = containerRef.current;
+    const { priceData } = data;
+    const closes = priceData.map((p) => p.close);
+
+    // 计算均线
+    const ma5 = calcMA(closes, 5);
+    const ma10 = calcMA(closes, 10);
+    const ma20 = calcMA(closes, 20);
+    const ma60 = calcMA(closes, 60);
+
+    // ---- 创建图表 ----
+    const chart = createChart(container, {
+      width: container.clientWidth,
+      height: container.clientHeight,
+      layout: {
+        background: { color: "#fff" },
+        textColor: C.text,
+        fontSize: 11,
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      },
+      grid: {
+        vertLines: { color: C.grid, style: 1 },
+        horzLines: { color: C.grid, style: 1 },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: C.crosshair,
+          width: 1,
+          style: 2,
+          labelBackgroundColor: C.crosshair,
+        },
+        horzLine: {
+          color: C.crosshair,
+          width: 1,
+          style: 2,
+          labelBackgroundColor: C.crosshair,
+        },
+      },
+      rightPriceScale: {
+        borderColor: C.grid,
+        scaleMargins: { top: 0.05, bottom: 0.25 },
+      },
+      timeScale: {
+        borderColor: C.grid,
+        timeVisible: range === "intraday",
+        secondsVisible: false,
+        fixLeftEdge: true,
+        fixRightEdge: true,
+      },
+      handleScroll: { vertTouchDrag: false },
     });
-  };
+    chartRef.current = chart;
+
+    // ---- K线 ----
+    const cs = chart.addSeries(CandlestickSeries, {
+      upColor: C.up,
+      downColor: C.down,
+      borderUpColor: C.up,
+      borderDownColor: C.down,
+      wickUpColor: C.up,
+      wickDownColor: C.down,
+    });
+    cs.setData(
+      priceData.map((p) => ({
+        time: toTime(p.time),
+        open: p.open,
+        high: p.high,
+        low: p.low,
+        close: p.close,
+      }))
+    );
+
+    // ---- 成交量 ----
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "volume",
+    });
+    volumeSeries.setData(
+      priceData.map((p) => ({
+        time: toTime(p.time),
+        value: p.volume,
+        color: p.close >= p.open ? C.volumeUp : C.volumeDown,
+      }))
+    );
+    chart
+      .priceScale("volume")
+      .applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+
+    // ---- 均线 ----
+    const addMA = (arr: (number | null)[], color: string) => {
+      const d = arr
+        .map((v, i) =>
+          v != null
+            ? { time: toTime(priceData[i]!.time), value: v }
+            : null
+        )
+        .filter(Boolean) as { time: Time; value: number }[];
+      if (d.length > 0) {
+        const line = chart.addSeries(LineSeries, {
+          color,
+          lineWidth: 1,
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
+        line.setData(d);
+      }
+    };
+    addMA(ma5, C.ma5);
+    addMA(ma10, C.ma10);
+    addMA(ma20, C.ma20);
+    addMA(ma60, C.ma60);
+
+    chart.timeScale().fitContent();
+
+    // ResizeObserver
+    const ro = new ResizeObserver(() => {
+      if (chartRef.current && container) {
+        chartRef.current.applyOptions({
+          width: container.clientWidth,
+          height: container.clientHeight,
+        });
+      }
+    });
+    ro.observe(container);
+
+    return () => {
+      ro.disconnect();
+      if (chartRef.current) {
+        chartRef.current.remove();
+        chartRef.current = null;
+      }
+    };
+  }, [data, visible, range]);
 
   const isPositive = (data?.change ?? 0) >= 0;
-  const color = isPositive ? "#22c55e" : "#ef4444";
-  const changeVal = data?.change ?? 0;
-  const changePct = data?.changePercent ?? 0;
+  const color = isPositive ? C.up : C.down;
+  const cv = data?.change ?? 0;
+  const cp = data?.changePercent ?? 0;
+
+  const maColors = [
+    { l: "MA5", c: C.ma5 },
+    { l: "MA10", c: C.ma10 },
+    { l: "MA20", c: C.ma20 },
+    { l: "MA60", c: C.ma60 },
+  ];
 
   return (
     <Modal
       title={
-        data ? (
-          <span>
-            {data.name}
-            <Tag style={{ marginLeft: 8 }}>{data.symbol}</Tag>
-          </span>
-        ) : (
-          "加载中…"
-        )
+        <Space style={{ fontSize: 16 }}>
+          {data ? (
+            <>
+              <span style={{ fontWeight: 600 }}>{data.name}</span>
+              <Tag>{data.symbol}</Tag>
+              <Tag color={isPositive ? "red" : "green"}>
+                {isPositive ? <CaretUpOutlined /> : <CaretDownOutlined />}
+                <span style={{ marginLeft: 4 }}>
+                  {isPositive ? "+" : ""}
+                  {cv.toFixed(2)} ({(cp * 100).toFixed(2)}%)
+                </span>
+              </Tag>
+            </>
+          ) : (
+            "加载中…"
+          )}
+        </Space>
       }
       open={visible}
       onCancel={onClose}
-      width={800}
+      width={960}
       footer={null}
       destroyOnHidden
+      styles={{ body: { padding: 0 } }}
     >
       {loading ? (
-        <div style={{ textAlign: "center", padding: 80 }}>
+        <div style={{ textAlign: "center", padding: 120 }}>
           <Spin size="large" />
+          <div style={{ marginTop: 16, color: "#999" }}>加载K线数据中…</div>
+        </div>
+      ) : error ? (
+        <div style={{ textAlign: "center", padding: 120, color: "#999" }}>
+          {error}
         </div>
       ) : data ? (
         <div>
+          {/* ---- 头部价格 + 均线图例 + 周期 ---- */}
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
-              alignItems: "flex-start",
-              marginBottom: 16,
+              alignItems: "center",
+              padding: "12px 20px 0",
             }}
           >
             <div>
-              <Statistic
-                value={data?.currentPrice ?? 0}
-                precision={2}
-                suffix={isPositive ? <CaretUpOutlined /> : <CaretDownOutlined />}
-                styles={{ content: { color } }}
-              />
-              <span style={{ color, fontSize: 14, marginLeft: 8 }}>
+              <span
+                style={{
+                  fontSize: 28,
+                  fontWeight: 700,
+                  color,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {data.currentPrice?.toFixed(2) ?? "-"}
+              </span>
+              <span
+                style={{
+                  color,
+                  fontSize: 14,
+                  marginLeft: 12,
+                  fontWeight: 500,
+                }}
+              >
                 {isPositive ? "+" : ""}
-                {changeVal.toFixed(2)} ({(changePct * 100).toFixed(2)}%)
+                {cv.toFixed(2)}
+              </span>
+              <span style={{ color, fontSize: 14, marginLeft: 4 }}>
+                {isPositive ? "+" : ""}
+                {(cp * 100).toFixed(2)}%
               </span>
             </div>
-            <Segmented
-              value={range}
-              onChange={(v) => setRange(v as string)}
-              options={[
-                { label: "1天", value: "1d" },
-                { label: "5天", value: "5d" },
-                { label: "1月", value: "1mo" },
-                { label: "3月", value: "3mo" },
-                { label: "1年", value: "1y" },
-              ]}
+
+            <Space>
+              <Space size={14}>
+                {maColors.map((m) => (
+                  <span key={m.l} style={{ fontSize: 12, color: "#888" }}>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        width: 16,
+                        height: 3,
+                        background: m.c,
+                        marginRight: 4,
+                        verticalAlign: "middle",
+                      }}
+                    />
+                    {m.l}
+                  </span>
+                ))}
+              </Space>
+              <Segmented
+                value={range}
+                onChange={(v) => setRange(v as string)}
+                size="small"
+                options={[
+                  { label: "分时", value: "intraday" },
+                  { label: "日K", value: "daily" },
+                  { label: "周K", value: "weekly" },
+                  { label: "月K", value: "monthly" },
+                ]}
+              />
+              <Button
+                size="small"
+                icon={<ReloadOutlined />}
+                onClick={fetchData}
+              />
+            </Space>
+          </div>
+
+          {/* ---- K线图表 ---- */}
+          <div style={{ width: "100%", height: 440, padding: "4px 0 0" }}>
+            <div
+              ref={containerRef}
+              style={{ width: "100%", height: "100%" }}
             />
           </div>
 
-          {data.priceData.length > 0 && (
-            <div style={{ width: "100%", height: 340 }}>
-              <ResponsiveContainer>
-                <AreaChart data={data.priceData}>
-                  <defs>
-                    <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={color} stopOpacity={0.3} />
-                      <stop offset="95%" stopColor={color} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-                    dataKey="time"
-                    tickFormatter={formatTime}
-                    stroke="#888"
-                    fontSize={12}
-                  />
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    stroke="#888"
-                    fontSize={12}
-                    tickFormatter={(v: number) => v?.toFixed(0) ?? ""}
-                  />
-                  <Tooltip
-                    labelFormatter={(label) => formatTime(label as string)}
-                    formatter={(value) => [Number(value)?.toFixed(2) ?? "-", "价格"]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="close"
-                    stroke={color}
-                    fill="url(#priceGradient)"
-                    strokeWidth={2}
-                    dot={false}
-                    activeDot={{ r: 4 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-
-          <Descriptions
-            size="small"
-            column={3}
-            style={{ marginTop: 20 }}
-            bordered
+          {/* ---- 底部指标面板（招商证券风格网格） ---- */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(6, 1fr)",
+              gap: 0,
+              borderTop: "1px solid #f0f0f0",
+              background: "#fafafa",
+              padding: "8px 16px",
+            }}
           >
-            <Descriptions.Item label="开盘">
-              {data.priceData[0]?.open?.toFixed(2) ?? "-"}
-            </Descriptions.Item>
-            <Descriptions.Item label="最高">
-              {data.priceData.length > 0
-                ? Math.max(...data.priceData.map((p) => p.high)).toFixed(2)
-                : "-"}
-            </Descriptions.Item>
-            <Descriptions.Item label="最低">
-              {data.priceData.length > 0
-                ? Math.min(...data.priceData.map((p) => p.low)).toFixed(2)
-                : "-"}
-            </Descriptions.Item>
-            <Descriptions.Item label="昨收">
-              {data.priceData[0]?.open?.toFixed(2) ?? "-"}
-            </Descriptions.Item>
-            <Descriptions.Item label="成交量">
-              {data.priceData.length > 0
-                ? data.priceData[data.priceData.length - 1]?.volume?.toLocaleString() ?? "-"
-                : "-"}
-            </Descriptions.Item>
-          </Descriptions>
+            <DataItem label="开盘" value={data.open?.toFixed(2)} color={color} />
+            <DataItem
+              label="最高"
+              value={data.high?.toFixed(2)}
+              color={C.up}
+            />
+            <DataItem
+              label="最低"
+              value={data.low?.toFixed(2)}
+              color={C.down}
+            />
+            <DataItem
+              label="昨收"
+              value={
+                data.previousClose != null
+                  ? Number(data.previousClose).toFixed(2)
+                  : data.priceData[0]?.close?.toFixed(2)
+              }
+            />
+            <DataItem
+              label="振幅"
+              value={
+                data.amplitude != null ? `${data.amplitude.toFixed(2)}%` : "-"
+              }
+            />
+            <DataItem
+              label="换手率"
+              value={
+                data.turnoverRate != null
+                  ? `${data.turnoverRate.toFixed(2)}%`
+                  : "-"
+              }
+            />
+          </div>
         </div>
       ) : (
-        <div style={{ textAlign: "center", padding: 40, color: "#999" }}>
-          暂时无法获取数据
+        <div style={{ textAlign: "center", padding: 120, color: "#999" }}>
+          暂无数据
         </div>
       )}
     </Modal>

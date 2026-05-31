@@ -14,8 +14,6 @@ export default function StockSearch({ onAdd }: StockSearchProps) {
     { value: string; label: React.ReactNode }[]
   >([]);
   const [searching, setSearching] = useState(false);
-  const [selected, setSelected] = useState<StockInfo | null>(null);
-
   const handleSearch = useCallback(async (query: string) => {
     if (!query || query.trim().length < 1) {
       setOptions([]);
@@ -80,9 +78,7 @@ export default function StockSearch({ onAdd }: StockSearchProps) {
       style={{ width: "100%" }}
       options={options}
       onSearch={handleSearch}
-      onSelect={(value) => {
-        setSelected(null);
-      }}
+      onSelect={() => { }}
       placeholder="输入股票代码或名称搜索…"
       prefix={<SearchOutlined />}
       allowClear

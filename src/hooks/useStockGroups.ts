@@ -6,7 +6,7 @@ import type { StockGroup } from "@/types/stock";
 const STORAGE_KEY = "stock-groups";
 const DEFAULT_GROUPS: StockGroup[] = [
   { id: "all", name: "全部", symbols: [], color: "#1677ff" },
-  { id: "watchlist", name: "自选", symbols: ["AAPL", "GOOGL", "MSFT"], color: "#52c41a" },
+  { id: "watchlist", name: "自选", symbols: ["600519", "000001", "300750"], color: "#52c41a" },
 ];
 
 const COLORS = [

@@ -37,6 +37,28 @@ export interface StockHistory {
   changePercent: number;
   name: string;
   priceData: PricePoint[];
+  previousClose?: number;
+  /** 最高价 */
+  high?: number;
+  /** 最低价 */
+  low?: number;
+  /** 开盘价 */
+  open?: number;
+  /** 总成交量 */
+  totalVolume?: number;
+  /** 成交额 */
+  turnover?: number;
+  /** 换手率 */
+  turnoverRate?: number;
+  /** 振幅 */
+  amplitude?: number;
+  /** MA5/MA10/MA20/MA60 均线数据 */
+  maData?: {
+    ma5?: (number | null)[];
+    ma10?: (number | null)[];
+    ma20?: (number | null)[];
+    ma60?: (number | null)[];
+  };
 }
 
 export interface StockGroup {

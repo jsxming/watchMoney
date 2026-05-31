@@ -5,33 +5,28 @@ import {
   Layout,
   Typography,
   Card,
-  Table,
   Tag,
   Button,
   Input,
   Space,
-  Select,
   Modal,
-  message,
+  App,
   Spin,
-  Popconfirm,
   Statistic,
   Row,
   Col,
-  Tooltip,
   Empty,
 } from "antd";
 import {
   SearchOutlined,
   PlusOutlined,
-  DeleteOutlined,
   BarChartOutlined,
   FolderAddOutlined,
   FolderOpenOutlined,
   ReloadOutlined,
   CaretUpOutlined,
   CaretDownOutlined,
-  MinusCircleOutlined,
+  SmallDashOutlined,
 } from "@ant-design/icons";
 import type { StockQuote } from "@/types/stock";
 import StockChart from "@/components/StockChart";
@@ -40,7 +35,23 @@ import { useStockGroups } from "@/hooks/useStockGroups";
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 
+/** ── 4级涨跌颜色 ── */
+function getLevelColor(changePercent: number | undefined | null) {
+  if (changePercent == null) return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
+  const pct = changePercent * 100; // 转为百分数
+  if (pct >= 10) return { bg: "#b71c1c", text: "#fff", border: "#b71c1c" };       // 涨停
+  if (pct >= 5)  return { bg: "#d63030", text: "#fff", border: "#d63030" };       // >=5% <10%
+  if (pct >= 3)  return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };       // >=3% <5%
+  if (pct > 0)   return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };     // <3% 涨
+  if (pct <= -10) return { bg: "#136b32", text: "#fff", border: "#136b32" };      // 跌停
+  if (pct <= -5) return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };       // >=5% <10%
+  if (pct <= -3) return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };       // >=3% <5%
+  if (pct < 0)   return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };     // <3% 跌
+  return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
+}
+
 export default function StockDashboard() {
+  const { message } = App.useApp();
   const {
     groups,
     addGroup,
@@ -61,9 +72,7 @@ export default function StockDashboard() {
   const [searching, setSearching] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
-  const [addToGroupModal, setAddToGroupModal] = useState(false);
-  const [pendingSymbol, setPendingSymbol] = useState<{ symbol: string; name: string } | null>(null);
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const [hoveredSymbol, setHoveredSymbol] = useState<string | null>(null);
 
   const activeSymbols = groups.find((g) => g.id === activeGroup)?.symbols ?? [];
 
@@ -107,26 +116,37 @@ export default function StockDashboard() {
     return () => clearInterval(timer);
   }, [loaded, fetchQuotes, activeSymbols.length]);
 
-  // Search stocks
-  const handleSearch = useCallback(async (query: string) => {
+  // Search stocks (带防抖)
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleSearch = useCallback((query: string) => {
     setSearchText(query);
+
+    // 清除之前的定时器
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+    }
+
     if (!query || query.trim().length < 1) {
       setSearchResults([]);
+      setSearching(false);
       return;
     }
 
-    setSearching(true);
-    try {
-      const res = await fetch(
-        `/api/stocks/search?q=${encodeURIComponent(query)}`
-      );
-      const data = await res.json();
-      setSearchResults(data.results ?? []);
-    } catch {
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
+    // 防抖 300ms
+    searchTimerRef.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(
+          `/api/stocks/search?q=${encodeURIComponent(query)}`
+        );
+        const data = await res.json();
+        setSearchResults(data.results ?? []);
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
   }, []);
 
   // Add stock to group
@@ -139,23 +159,18 @@ export default function StockDashboard() {
       return;
     }
 
+    // 添加到当前分组（如果是"全部"分组则只添加一次）
     if (activeGroup === "all") {
       addSymbolToAll(symbol, name);
     } else {
       addSymbolToGroup(activeGroup, symbol, name);
+      // 同时确保"全部"分组也有
+      const allGroup = groups.find((g) => g.id === "all");
+      if (allGroup && !allGroup.symbols.includes(symbol)) {
+        addSymbolToAll(symbol, name);
+      }
     }
-    addSymbolToAll(symbol, name);
     message.success(`已添加 ${symbol}`);
-    setSearchText("");
-    setSearchResults([]);
-  };
-
-  // Add stock to specific group
-  const handleAddToGroup = (symbol: string, name: string, groupId: string) => {
-    addSymbolToGroup(groupId, symbol, name);
-    addSymbolToAll(symbol, name);
-    message.success(`已添加到分组`);
-    setAddToGroupModal(false);
     setSearchText("");
     setSearchResults([]);
   };
@@ -183,129 +198,6 @@ export default function StockDashboard() {
     setChartSymbol(symbol);
     setChartVisible(true);
   };
-
-  const formatValue = (v: number | undefined | null, decimals = 2) => {
-    if (v == null) return "-";
-    return v.toFixed(decimals);
-  };
-
-  const columns = [
-    {
-      title: "代码",
-      dataIndex: "symbol",
-      key: "symbol",
-      width: 100,
-      render: (symbol: string) => (
-        <Text strong style={{ cursor: "pointer" }} onClick={() => showChart(symbol)}>
-          {symbol}
-        </Text>
-      ),
-    },
-    {
-      title: "名称",
-      dataIndex: "name",
-      key: "name",
-      width: 180,
-      ellipsis: true,
-    },
-    {
-      title: "现价",
-      dataIndex: "price",
-      key: "price",
-      width: 120,
-      align: "right" as const,
-      render: (price: number, record: StockQuote) => (
-        <span style={{ color: record.change >= 0 ? "#22c55e" : "#ef4444", fontWeight: 600 }}>
-          {formatValue(price)}
-        </span>
-      ),
-    },
-    {
-      title: "涨跌幅",
-      dataIndex: "changePercent",
-      key: "changePercent",
-      width: 120,
-      align: "right" as const,
-      render: (cp: number, record: StockQuote) => {
-        const isUp = record.change >= 0;
-        return (
-          <Tag
-            color={isUp ? "success" : "error"}
-            style={{ fontSize: 13, padding: "2px 8px" }}
-          >
-            {isUp ? <CaretUpOutlined /> : <CaretDownOutlined />}
-            {" "}
-            {isUp ? "+" : ""}
-            {(cp * 100).toFixed(2)}%
-          </Tag>
-        );
-      },
-    },
-    {
-      title: "涨跌额",
-      dataIndex: "change",
-      key: "change",
-      width: 100,
-      align: "right" as const,
-      render: (change: number) => (
-        <span style={{ color: change >= 0 ? "#22c55e" : "#ef4444" }}>
-          {change >= 0 ? "+" : ""}
-          {formatValue(change)}
-        </span>
-      ),
-    },
-    {
-      title: "昨收",
-      dataIndex: "previousClose",
-      key: "previousClose",
-      width: 100,
-      align: "right" as const,
-      render: (v: number) => formatValue(v),
-    },
-    {
-      title: "今开",
-      dataIndex: "open",
-      key: "open",
-      width: 100,
-      align: "right" as const,
-      render: (v: number) => formatValue(v),
-    },
-    {
-      title: "最高",
-      dataIndex: "dayHigh",
-      key: "dayHigh",
-      width: 100,
-      align: "right" as const,
-      render: (v: number) => formatValue(v),
-    },
-    {
-      title: "最低",
-      dataIndex: "dayLow",
-      key: "dayLow",
-      width: 100,
-      align: "right" as const,
-      render: (v: number) => formatValue(v),
-    },
-    {
-      title: "操作",
-      key: "action",
-      width: 80,
-      render: (_: any, record: StockQuote) => (
-        <Popconfirm
-          title="确认移除该股票？"
-          onConfirm={() => handleRemoveStock(record.symbol)}
-        >
-          <Tooltip title="从分组移除">
-            <Button
-              type="text"
-              danger
-              icon={<MinusCircleOutlined />}
-            />
-          </Tooltip>
-        </Popconfirm>
-      ),
-    },
-  ];
 
   const activeGroupObj = groups.find((g) => g.id === activeGroup);
 
@@ -377,14 +269,14 @@ export default function StockDashboard() {
                           alreadyAdded
                             ? [<Text type="secondary">已添加</Text>]
                             : [
-                                <Button
-                                  type="link"
-                                  icon={<PlusOutlined />}
-                                  onClick={() => handleAddStock(stock.symbol, stock.name)}
-                                >
-                                  添加到当前分组
-                                </Button>,
-                              ]
+                              <Button
+                                type="link"
+                                icon={<PlusOutlined />}
+                                onClick={() => handleAddStock(stock.symbol, stock.name)}
+                              >
+                                添加到当前分组
+                              </Button>,
+                            ]
                         }
                       >
                         <Card.Meta
@@ -437,9 +329,16 @@ export default function StockDashboard() {
           </Space>
         </Card>
 
-        {/* Stock table */}
-        <Card
-          title={
+        {/* ─── 矩形卡片网格（替代Table） ─── */}
+        <div style={{ marginBottom: 16 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 12,
+            }}
+          >
             <Space>
               <span style={{ fontSize: 16, fontWeight: 600 }}>
                 {activeGroupObj?.name ?? "全部股票"}
@@ -447,9 +346,8 @@ export default function StockDashboard() {
               <Tag>{activeSymbols.length} 只</Tag>
               {loading && <Spin size="small" />}
             </Space>
-          }
-          extra={
-            activeSymbols.length > 0 && (
+
+            {activeSymbols.length > 0 && (
               <Space>
                 <Statistic
                   value={
@@ -470,8 +368,8 @@ export default function StockDashboard() {
                           const q = quotes[sym];
                           return sum + (q?.changePercent ?? 0);
                         }, 0) >= 0
-                          ? "#22c55e"
-                          : "#ef4444",
+                          ? "#eb3b3b"
+                          : "#27aa5a",
                     },
                   }}
                   prefix={
@@ -487,34 +385,169 @@ export default function StockDashboard() {
                 />
                 <Text type="secondary">平均涨跌幅</Text>
               </Space>
-            )
-          }
-        >
+            )}
+          </div>
+
           {activeSymbols.length === 0 ? (
-            <Empty
-              description={
-                <Space orientation="vertical" align="center">
-                  <Text type="secondary">暂无股票，请在上方搜索并添加</Text>
-                </Space>
-              }
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-            />
+            <Card>
+              <Empty
+                description={
+                  <Space orientation="vertical" align="center">
+                    <Text type="secondary">暂无股票，请在上方搜索并添加</Text>
+                  </Space>
+                }
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+              />
+            </Card>
           ) : (
-            <Table
-              dataSource={activeSymbols.map((sym) => ({
-                ...quotes[sym],
-                symbol: sym,
-                name: quotes[sym]?.name ?? sym,
-                key: sym,
-              }))}
-              columns={columns}
-              pagination={false}
-              size="middle"
-              loading={false}
-              scroll={{ x: 1100 }}
-            />
+            <Row gutter={[12, 12]}>
+              {activeSymbols.map((sym) => {
+                const q = quotes[sym];
+                const cp = q?.changePercent ?? 0;
+                const pct = cp * 100;
+                const level = getLevelColor(cp);
+                const isHovered = hoveredSymbol === sym;
+
+                return (
+                  <Col key={sym} xs={12} sm={8} md={6} lg={4} xl={4}>
+                    <div
+                      onClick={() => showChart(sym)}
+                      onMouseEnter={() => setHoveredSymbol(sym)}
+                      onMouseLeave={() => setHoveredSymbol(null)}
+                      style={{
+                        background: isHovered ? level.bg : "#fff",
+                        borderRadius: 8,
+                        border: `1px solid ${isHovered ? level.border : "#f0f0f0"}`,
+                        padding: "14px 12px",
+                        cursor: "pointer",
+                        transition: "all 0.2s ease",
+                        transform: isHovered ? "translateY(-2px)" : "none",
+                        boxShadow: isHovered
+                          ? `0 4px 12px ${level.border}44`
+                          : "none",
+                        position: "relative",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {/* 涨跌背景条（顶部色条） */}
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: 3,
+                          background: level.bg,
+                        }}
+                      />
+
+                      {/* 删除按钮 */}
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveStock(sym);
+                        }}
+                        style={{
+                          position: "absolute",
+                          top: 6,
+                          right: 8,
+                          color: "#ccc",
+                          fontSize: 12,
+                          cursor: "pointer",
+                          lineHeight: 1,
+                          display: isHovered ? "block" : "none",
+                        }}
+                      >
+                        ✕
+                      </div>
+
+                      {/* 代码 + 名称 */}
+                      <div style={{ marginBottom: 8 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 14,
+                            color: level.text === "#fff" ? "#fff" : "#333",
+                            fontFamily: "monospace",
+                          }}
+                        >
+                          {sym}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: "#999",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            marginTop: 2,
+                          }}
+                        >
+                          {q?.name || sym}
+                        </div>
+                      </div>
+
+                      {/* 价格 */}
+                      <div
+                        style={{
+                          fontSize: 20,
+                          fontWeight: 700,
+                          fontVariantNumeric: "tabular-nums",
+                          marginBottom: 2,
+                        }}
+                      >
+                        <span style={{ color: level.text === "#fff" ? "#fff" : level.bg }}>
+                          {q?.price != null ? q.price.toFixed(2) : "-"}
+                        </span>
+                      </div>
+
+                      {/* 涨跌幅 */}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 2,
+                            padding: "1px 6px",
+                            borderRadius: 4,
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: "#fff",
+                            background: level.bg,
+                          }}
+                        >
+                          {cp >= 0 ? (
+                            <CaretUpOutlined />
+                          ) : (
+                            <CaretDownOutlined />
+                          )}
+                          {cp >= 0 ? "+" : ""}
+                          {pct.toFixed(2)}%
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: "#aaa",
+                          }}
+                        >
+                          {q?.change != null
+                            ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}`
+                            : "-"}
+                        </span>
+                      </div>
+                    </div>
+                  </Col>
+                );
+              })}
+            </Row>
           )}
-        </Card>
+        </div>
       </Content>
 
       {/* Stock chart modal */}

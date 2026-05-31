@@ -23,9 +23,16 @@ export async function GET(request: Request) {
     });
     const data = await res.json();
 
-    const stocks = (data?.QuotationCodeTable?.Data || [])
-      .filter((item: any) => item.Code)
-      .map((item: any) => ({
+    const items: Array<{
+      Code: string;
+      InnerName?: string;
+      Name?: string;
+      MarketType: number;
+    }> = data?.QuotationCodeTable?.Data || [];
+
+    const stocks = items
+      .filter((item) => item.Code)
+      .map((item) => ({
         symbol: item.Code,
         name: item.InnerName || item.Name || item.Code,
         exchange: MARKET_MAP[item.MarketType] || "",
