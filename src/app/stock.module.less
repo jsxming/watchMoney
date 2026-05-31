@@ -1,0 +1,232 @@
+/* ========================
+   股票看板 - 主样式
+   ======================== */
+
+/* ── 布局 ── */
+.layout {
+  min-height: 100vh;
+  background: #f5f5f5;
+}
+
+.header {
+  background: #fff;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f0f0f0;
+  height: 64px;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.headerLogo {
+  font-size: 24px;
+  color: #1677ff;
+}
+
+.headerTitle {
+  margin: 0;
+}
+
+.content {
+  padding: 24px;
+}
+
+/* ── 搜索结果面板 ── */
+.searchPanel {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+}
+
+.searchHeader {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.searchGroupLabel {
+  font-size: 13px;
+  color: #888;
+}
+
+.searchResultsRight {
+  margin-left: auto;
+}
+
+.searchResultTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.searchResultCode {
+  font-weight: 600;
+}
+
+.searchResultName {
+  color: #888;
+  font-size: 12px;
+}
+
+.searchResultAdded {
+  font-size: 11px;
+}
+
+.addBtn {
+  padding: 0;
+  height: 22px;
+}
+
+/* ── 分组卡片区域 ── */
+.groupsContainer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 80px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+/* 分组Card标题 */
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardColorBar {
+  display: inline-block;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+.cardGroupName {
+  font-weight: 500;
+}
+
+.cardCountTag {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* ── 股票列表项 ── */
+.stockItem {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.stockItem:hover {
+  background: #fafafa;
+}
+
+.stockCode {
+  width: 80px;
+  font-family: monospace;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.stockName {
+  flex: 1;
+  font-size: 14px;
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stockPrice {
+  width: 80px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stockChange {
+  width: 70px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stockPercent {
+  width: 70px;
+  text-align: right;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  margin-left: 8px;
+}
+
+.stockRemoveBtn {
+  margin-left: 6px;
+  color: #ccc;
+}
+
+/* ── 空分组 ── */
+.emptyGroup {
+  padding: 16px 0;
+  text-align: center;
+  color: #ccc;
+  font-size: 13px;
+}
+
+/* ── 颜色图例 ── */
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-top: 16px;
+  font-size: 11px;
+  color: #888;
+}
+
+.legendLabel {
+  margin-right: 8px;
+}
+
+.legendBlock {
+  width: 28px;
+  height: 12px;
+}
+
+.legendLabelRight {
+  margin-left: 8px;
+}
+
+.legendRange {
+  margin-left: 16px;
+  color: #bbb;
+}
+
+/* ── 新建分组弹窗 ── */
+.createGroupInput {
+  /* inherits antd Input style */
+}

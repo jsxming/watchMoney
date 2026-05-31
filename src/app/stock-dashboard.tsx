@@ -2,48 +2,36 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
-  Layout,
-  Typography,
-  Card,
-  Tag,
-  Button,
-  Input,
-  Space,
-  Modal,
-  App,
-  Spin,
-  Empty,
-  Popconfirm,
+  Layout, Typography, Card, Tag, Button, Input, Space, Modal, App, Spin, Empty, Popconfirm,
 } from "antd";
 import {
-  SearchOutlined,
-  PlusOutlined,
-  BarChartOutlined,
-  FolderAddOutlined,
-  ReloadOutlined,
-  CaretUpOutlined,
-  CaretDownOutlined,
-  DeleteOutlined,
+  SearchOutlined, PlusOutlined, BarChartOutlined, FolderAddOutlined,
+  ReloadOutlined, CaretUpOutlined, CaretDownOutlined, DeleteOutlined,
 } from "@ant-design/icons";
 import type { StockQuote } from "@/types/stock";
 import StockChart from "@/components/StockChart";
 import IndexBar from "@/components/IndexBar";
 import { useStockGroups } from "@/hooks/useStockGroups";
+import styles from "./stock.module.less";
+import cx from "classnames";
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 
-function getLevelColor(changePercent: number | undefined | null) {
-  if (changePercent == null) return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
-  const pct = changePercent * 100;
-  if (pct >= 10) return { bg: "#b71c1c", text: "#fff", border: "#b71c1c" };
-  if (pct >= 5) return { bg: "#d63030", text: "#fff", border: "#d63030" };
-  if (pct >= 3) return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };
-  if (pct > 0) return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };
-  if (pct <= -10) return { bg: "#136b32", text: "#fff", border: "#136b32" };
-  if (pct <= -5) return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };
-  if (pct <= -3) return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };
-  if (pct < 0) return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };
+const U = { up: "#eb3b3b", down: "#27aa5a" };
+
+/** 4-level color */
+function getLevelColor(pct: number | undefined | null) {
+  if (pct == null) return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
+  const v = pct * 100;
+  if (v >= 10) return { bg: "#b71c1c", text: "#fff", border: "#b71c1c" };
+  if (v >= 5)  return { bg: "#d63030", text: "#fff", border: "#d63030" };
+  if (v >= 3)  return { bg: "#eb3b3b", text: "#fff", border: "#eb3b3b" };
+  if (v > 0)   return { bg: "#eb3b3bbb", text: "#fff", border: "#eb3b3b" };
+  if (v <= -10) return { bg: "#136b32", text: "#fff", border: "#136b32" };
+  if (v <= -5)  return { bg: "#1e8a45", text: "#fff", border: "#1e8a45" };
+  if (v <= -3)  return { bg: "#27aa5a", text: "#fff", border: "#27aa5a" };
+  if (v < 0)    return { bg: "#27aa5abb", text: "#fff", border: "#27aa5a" };
   return { bg: "#f5f5f5", text: "#333", border: "#e8e8e8" };
 }
 
@@ -179,11 +167,11 @@ export default function StockDashboard() {
 
 
   return (
-    <Layout style={{ minHeight: "100vh", background: "#f5f5f5" }}>
-      <Header style={{ background: "#fff", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #f0f0f0", height: 64 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <BarChartOutlined style={{ fontSize: 24, color: "#1677ff" }} />
-          <Title level={4} style={{ margin: 0 }}>股票看板</Title>
+    <Layout className={styles.layout}>
+      <Header className={styles.header}>
+        <div className={styles.headerLeft}>
+          <BarChartOutlined className={styles.headerLogo} />
+          <Title level={4} className={styles.headerTitle}>股票看板</Title>
         </div>
         <Space>
           <Input placeholder="搜索股票代码或名称…" prefix={<SearchOutlined />} value={searchText}
@@ -195,12 +183,12 @@ export default function StockDashboard() {
 
       <IndexBar />
 
-      <Content style={{ padding: 24 }}>
+      <Content className={styles.content}>
         {/* ── 搜索结果 ── */}
         {searchText && (
-          <div style={{ marginBottom: 16, padding: "12px 16px", background: "#fff", borderRadius: 8, border: "1px solid #f0f0f0" }}>
-            <div style={{ fontSize: 13, color: "#888", marginBottom: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span>添加到分组：</span>
+          <div className={styles.searchPanel}>
+            <div className={styles.searchHeader}>
+              <span className={styles.searchGroupLabel}>添加到分组：</span>
               {userGroups.map((g) => (
                 <Tag
                   key={g.id}
@@ -216,7 +204,7 @@ export default function StockDashboard() {
                   {g.name}
                 </Tag>
               ))}
-              <span style={{ marginLeft: "auto" }}>
+              <span className={styles.searchResultsRight}>
                 搜索结果 {searching && <Spin size="small" />}
               </span>
             </div>
@@ -227,15 +215,15 @@ export default function StockDashboard() {
                 {searchResults.map((stock) => {
                   const added = allSymbols.includes(stock.symbol);
                   return (
-                    <Tag key={stock.symbol} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", fontSize: 13 }}>
+                    <Tag key={stock.symbol} className={styles.searchResultTag}>
                       <strong>{stock.symbol}</strong>
-                      <span style={{ color: "#888", fontSize: 12 }}>{stock.name}</span>
+                      <span className={styles.searchResultName}>{stock.name}</span>
                       {added ? (
-                        <Text type="secondary" style={{ fontSize: 11 }}>已添加</Text>
+                        <Text type="secondary" className={styles.searchResultAdded}>已添加</Text>
                       ) : (
                         <Button type="link" size="small" icon={<PlusOutlined />}
                           onClick={() => handleAddStock(stock.symbol, stock.name)}
-                          style={{ padding: 0, height: 22 }}>添加</Button>
+                          className={styles.addBtn}>添加</Button>
                       )}
                     </Tag>
                   );
@@ -247,21 +235,21 @@ export default function StockDashboard() {
 
         {/* ── 所有分组 Flex 平铺 ── */}
         {allSymbols.length === 0 ? (
-          <div style={{ textAlign: "center", padding: 80, background: "#fff", borderRadius: 8 }}>
+          <div className={styles.emptyState}>
             <Empty description="暂无股票，请在上方搜索并添加" image={Empty.PRESENTED_IMAGE_SIMPLE} />
           </div>
         ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+          <div className={styles.groupsContainer}>
             {userGroups.map((group) => {
               const syms = group.symbols;
               return (
                 <Card
                   key={group.id}
                   title={
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ display: "inline-block", width: 4, height: 16, borderRadius: 2, background: group.color }} />
-                      <span>{group.name}</span>
-                      <Tag style={{ margin: 0, fontSize: 11, lineHeight: "18px" }}>{syms.length} 只</Tag>
+                    <div className={styles.cardTitle}>
+                      <span className={styles.cardColorBar} style={{ background: group.color }} />
+                      <span className={styles.cardGroupName}>{group.name}</span>
+                      <Tag className={styles.cardCountTag}>{syms.length} 只</Tag>
                       {loading && syms.length > 0 && <Spin size="small" />}
                     </div>
                   }
@@ -275,9 +263,7 @@ export default function StockDashboard() {
                   styles={{ body: { padding: 0 } }}
                 >
                   {syms.length === 0 ? (
-                    <div style={{ padding: "16px 0", textAlign: "center", color: "#ccc", fontSize: 13 }}>
-                      此分组暂无股票
-                    </div>
+                    <div className={styles.emptyGroup}>此分组暂无股票</div>
                   ) : (
                     <div>
                       {syms.map((sym, idx) => {
@@ -287,29 +273,25 @@ export default function StockDashboard() {
                         const level = getLevelColor(cp);
                         const isUp = cp >= 0;
                         return (
-                          <div key={sym}
+                          <div key={sym} className={styles.stockItem}
                             onClick={() => showChart(sym)}
-                            style={{
-                              display: "flex", alignItems: "center", padding: "10px 16px",
-                              borderBottom: idx < syms.length - 1 ? "1px solid #f5f5f5" : "none",
-                              cursor: "pointer", transition: "background 0.15s",
-                            }}
-                            onMouseEnter={(e) => (e.currentTarget.style.background = "#fafafa")}
-                            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                            style={{ borderBottom: idx < syms.length - 1 ? "1px solid #f5f5f5" : "none" }}
                           >
-                            <div style={{ width: 80, fontFamily: "monospace", fontWeight: 600, fontSize: 14 }}>{sym}</div>
-                            <div style={{ flex: 1, fontSize: 14, color: "#555", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q?.name || sym}</div>
-                            <div style={{ width: 80, textAlign: "right", fontWeight: 600, fontSize: 14, fontVariantNumeric: "tabular-nums", color: level.border }}>{q?.price != null ? q.price.toFixed(2) : "-"}</div>
-                            <div style={{ width: 70, textAlign: "right", fontSize: 12, fontVariantNumeric: "tabular-nums", color: isUp ? "#eb3b3b" : "#27aa5a" }}>
+                            <div className={styles.stockCode}>{sym}</div>
+                            <div className={styles.stockName}>{q?.name || sym}</div>
+                            <div className={styles.stockPrice} style={{ color: level.border }}>
+                              {q?.price != null ? q.price.toFixed(2) : "-"}
+                            </div>
+                            <div className={styles.stockChange} style={{ color: isUp ? U.up : U.down }}>
                               {q?.change != null ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}` : "-"}
                             </div>
-                            <div style={{ width: 70, textAlign: "right", padding: "2px 6px", borderRadius: 4, fontSize: 12, fontWeight: 600, color: "#fff", background: level.bg, marginLeft: 8 }}>
+                            <div className={styles.stockPercent} style={{ background: level.bg }}>
                               {isUp ? "+" : ""}{pct.toFixed(2)}%
                             </div>
                             <Popconfirm title="从分组移除？" onConfirm={() => handleRemoveSymbolFromGroup(group.id, sym)}
                               okText="移除" cancelText="取消">
                               <Button type="text" danger size="small" icon={<DeleteOutlined />}
-                                onClick={(e) => e.stopPropagation()} style={{ marginLeft: 6, color: "#ccc" }} />
+                                onClick={(e) => e.stopPropagation()} className={styles.stockRemoveBtn} />
                             </Popconfirm>
                           </div>
                         );
@@ -324,14 +306,14 @@ export default function StockDashboard() {
 
         {/* ── 颜色图例 ── */}
         {allSymbols.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0, marginTop: 16, fontSize: 11, color: "#888" }}>
-            <span style={{ marginRight: 8 }}>跌</span>
+          <div className={styles.legend}>
+            <span className={styles.legendLabel}>跌</span>
             {[-10, -5, -3, 0, 3, 5, 10].map((v) => {
               const c = getLevelColor(v / 100);
-              return <div key={v} style={{ width: 28, height: 12, background: c.bg }} />;
+              return <div key={v} className={styles.legendBlock} style={{ background: c.bg }} />;
             })}
-            <span style={{ marginLeft: 8 }}>涨</span>
-            <span style={{ marginLeft: 16, color: "#bbb" }}>{"<-10% | -5% | -3% | 0% | 3% | 5% | 10%->"}</span>
+            <span className={styles.legendLabelRight}>涨</span>
+            <span className={styles.legendRange}>{"<-10% | -5% | -3% | 0% | 3% | 5% | 10%->"}</span>
           </div>
         )}
       </Content>
