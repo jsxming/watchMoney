@@ -367,11 +367,8 @@ export default function StockChart({
           </div>
 
           {/* ---- K线图表 ---- */}
-          <div style={{ width: "100%", height: 440, padding: "4px 0 0" }}>
-            <div
-              ref={containerRef}
-              style={{ width: "100%", height: "100%" }}
-            />
+          <div className={cStyles.chartContainer}>
+            <div ref={containerRef} className={cStyles.chartInner} />
           </div>
 
           {/* ---- 底部指标面板（招商证券风格网格） ---- */}
