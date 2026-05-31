@@ -18,8 +18,13 @@ function loadGroups(): StockGroup[] {
   if (typeof window === "undefined") return DEFAULT_GROUPS;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved);
-  } catch {}
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (error) {
+    console.warn("Failed to load stock groups from localStorage:", error);
+  }
   return DEFAULT_GROUPS;
 }
 
@@ -28,22 +33,28 @@ export function useStockGroups() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setGroups(loadGroups());
+    const savedGroups = loadGroups();
+    setGroups(savedGroups);
     setLoaded(true);
   }, []);
 
   useEffect(() => {
-    if (loaded) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
+    if (loaded && groups.length > 0) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
+      } catch (error) {
+        console.warn("Failed to save stock groups to localStorage:", error);
+      }
     }
   }, [groups, loaded]);
 
   const addGroup = useCallback((name: string) => {
+    if (!name.trim()) return;
     setGroups((prev) => [
       ...prev,
       {
         id: `group-${Date.now()}`,
-        name,
+        name: name.trim(),
         symbols: [],
         color: COLORS[prev.length % COLORS.length],
       },
@@ -51,11 +62,13 @@ export function useStockGroups() {
   }, []);
 
   const removeGroup = useCallback((id: string) => {
+    if (id === "all") return;
     setGroups((prev) => prev.filter((g) => g.id !== id));
   }, []);
 
   const addSymbolToGroup = useCallback(
     (groupId: string, symbol: string, name: string) => {
+      if (!symbol.trim() || !groupId) return;
       setGroups((prev) =>
         prev.map((g) => {
           if (g.id !== groupId) return g;
@@ -67,44 +80,61 @@ export function useStockGroups() {
     []
   );
 
-  const addSymbolToAll = useCallback((symbol: string, name: string) => {
-    setGroups((prev) =>
-      prev.map((g) => {
-        if (g.id !== "all") return g;
-        if (g.symbols.includes(symbol)) return g;
-        return { ...g, symbols: [...g.symbols, symbol] };
-      })
-    );
-  }, []);
+  const addSymbolToAll = useCallback((symbol: string) => {
+    if (!symbol.trim()) return;
+    addSymbolToGroup("all", symbol, "");
+  }, [addSymbolToGroup]);
 
   const removeSymbol = useCallback(
     (groupId: string, symbol: string) => {
-      setGroups((prev) =>
-        prev.map((g) => {
-          // 从指定分组移除
-          if (g.id === groupId) {
-            return {
-              ...g,
-              symbols: g.symbols.filter((s) => s !== symbol),
-            };
+      if (!symbol.trim() || !groupId) return;
+      
+      setGroups((prev) => {
+        const isRemovingFromAll = groupId === "all";
+        
+        return prev.map((g) => {
+          if (!g.symbols.includes(symbol)) return g;
+          
+          if (isRemovingFromAll) {
+            return { ...g, symbols: g.symbols.filter((s) => s !== symbol) };
           }
-          // 如果从"全部"移除，也要从所有其他分组移除
-          if (groupId === "all") {
-            return {
-              ...g,
-              symbols: g.symbols.filter((s) => s !== symbol),
-            };
+          
+          if (g.id === groupId || g.id === "all") {
+            return { ...g, symbols: g.symbols.filter((s) => s !== symbol) };
           }
-          // 如果从非"全部"分组移除，同时从"全部"分组也移除
-          if (g.id === "all") {
-            return {
-              ...g,
-              symbols: g.symbols.filter((s) => s !== symbol),
-            };
-          }
+          
           return g;
-        })
-      );
+        }).filter((g) => g.id === "all" || g.symbols.length > 0);
+      });
+    },
+    []
+  );
+
+  const moveSymbol = useCallback(
+    (fromGroupId: string, toGroupId: string, symbol: string) => {
+      if (!symbol.trim() || !fromGroupId || !toGroupId) return;
+      if (fromGroupId === toGroupId) return;
+      
+      setGroups((prev) => {
+        const symbolName = "";
+        
+        return prev.map((g) => {
+          if (g.id === fromGroupId) {
+            const index = g.symbols.indexOf(symbol);
+            if (index !== -1) {
+              return { ...g, symbols: g.symbols.filter((s) => s !== symbol) };
+            }
+          }
+          
+          if (g.id === toGroupId) {
+            if (!g.symbols.includes(symbol)) {
+              return { ...g, symbols: [...g.symbols, symbol] };
+            }
+          }
+          
+          return g;
+        }).filter((g) => g.id === "all" || g.symbols.length > 0);
+      });
     },
     []
   );
@@ -116,6 +146,7 @@ export function useStockGroups() {
     addSymbolToGroup,
     addSymbolToAll,
     removeSymbol,
+    moveSymbol,
     loaded,
   };
 }

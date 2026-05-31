@@ -1,30 +1,17 @@
 import { NextResponse } from "next/server";
 import { fetchTencentAsGBK } from "@/lib/tencent";
+import { symbolToTencent } from "@/lib/stockUtils";
 
-// 腾讯行情API（实时报价）
 const TENCENT_QUOTE = "https://qt.gtimg.cn/q";
-
-// 腾讯K线API
 const TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get";
 
-function symbolToTencent(symbol: string): string {
-  const upper = symbol.toUpperCase();
-  const code = upper.replace(/\D/g, "");
-  const prefix = code.startsWith("6") || code.startsWith("9") ? "sh" : "sz";
-  return `${prefix}${code}`;
-}
-
 const RANGE_MAP: Record<string, { tencent: string; limit: number; label: string }> = {
-  "intraday": { tencent: "5m",  limit: 289, label: "分时" },
-  "daily":    { tencent: "day", limit: 365, label: "日K" },
-  "weekly":   { tencent: "week", limit: 156, label: "周K" },
-  "monthly":  { tencent: "month", limit: 60,  label: "月K" },
+  intraday: { tencent: "5m", limit: 289, label: "分时" },
+  daily: { tencent: "day", limit: 365, label: "日K" },
+  weekly: { tencent: "week", limit: 156, label: "周K" },
+  monthly: { tencent: "month", limit: 60, label: "月K" },
 };
 
-/** 腾讯行情CSV字段:
- *  [1]=名称 [3]=现价 [4]=昨收 [5]=今开
- *  [32]=涨跌额 [33]=涨跌幅(%) [34]=最高 [35]=最低
- */
 function parseTencentQuote(raw: string): Record<string, any> | null {
   if (!raw || !raw.includes("~")) return null;
   const parts = raw.split("~");
@@ -36,6 +23,20 @@ function parseTencentQuote(raw: string): Record<string, any> | null {
     dayHigh: parseFloat(parts[33]) || 0,
     dayLow: parseFloat(parts[34]) || 0,
   };
+}
+
+function calcMA(arr: number[], period: number): (number | null)[] {
+  const result: (number | null)[] = [];
+  for (let i = 0; i < arr.length; i++) {
+    if (i < period - 1) {
+      result.push(null);
+    } else {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += arr[j];
+      result.push(Math.round((sum / period) * 100) / 100);
+    }
+  }
+  return result;
 }
 
 export async function GET(request: Request) {
@@ -51,7 +52,6 @@ export async function GET(request: Request) {
   const tsCode = symbolToTencent(symbol);
 
   try {
-    // ---- 获取K线数据 ----
     const tencentUrl = `${TENCENT_KLINE}?param=${tsCode},${config.tencent},,,${config.limit},qfq`;
     const res = await fetch(tencentUrl, {
       headers: { "User-Agent": "Mozilla/5.0" },
@@ -59,7 +59,6 @@ export async function GET(request: Request) {
     });
     const data = await res.json();
 
-    // 解析腾讯K线返回格式
     let klineRaw: string[][] = [];
     const klineKey = `qfq${config.tencent === "day" ? "day" : config.tencent}`;
     if (data?.data?.[tsCode]?.[klineKey]) {
@@ -68,7 +67,6 @@ export async function GET(request: Request) {
       klineRaw = data.data[tsCode][config.tencent];
     }
 
-    // 腾讯K线格式: [日期, 开盘, 收盘, 最高, 最低, 成交量]
     const priceData = klineRaw
       .filter((k) => k && Array.isArray(k) && k.length >= 5)
       .map((k) => ({
@@ -83,7 +81,6 @@ export async function GET(request: Request) {
     const firstClose = priceData.length > 0 ? priceData[0].close : 0;
     const lastClose = priceData.length > 0 ? priceData[priceData.length - 1].close : 0;
 
-    // ---- 获取实时行情（使用腾讯API获取名称和最新价） ----
     let currentPrice = lastClose;
     let change = 0;
     let changePercent = 0;
@@ -92,7 +89,6 @@ export async function GET(request: Request) {
     const currentQuoteUrl = `${TENCENT_QUOTE}=${tsCode}`;
     try {
       const text = await fetchTencentAsGBK(currentQuoteUrl);
-      // 逐行匹配（与quote路由一致），避免$锚定末尾换行问题
       const qLines = text.split("\n").filter(Boolean);
       for (const qLine of qLines) {
         const m = qLine.match(/v_[a-z0-9]+="(.+?)";?$/);
@@ -109,27 +105,11 @@ export async function GET(request: Request) {
         }
       }
     } catch {
-      // fallback: 用K线数据估算
       if (priceData.length > 1) {
         change = lastClose - priceData[0].open;
         changePercent = priceData[0].open > 0 ? change / priceData[0].open : 0;
       }
     }
-
-    // ---- 计算技术指标 ----
-    const calcMA = (arr: number[], period: number): (number | null)[] => {
-      const result: (number | null)[] = [];
-      for (let i = 0; i < arr.length; i++) {
-        if (i < period - 1) {
-          result.push(null);
-        } else {
-          let sum = 0;
-          for (let j = i - period + 1; j <= i; j++) sum += arr[j];
-          result.push(Math.round((sum / period) * 100) / 100);
-        }
-      }
-      return result;
-    };
 
     const closes = priceData.map((p) => p.close);
     const volumes = priceData.map((p) => p.volume);

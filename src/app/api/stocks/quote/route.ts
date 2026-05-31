@@ -1,20 +1,9 @@
 import { NextResponse } from "next/server";
 import { fetchTencentAsGBK } from "@/lib/tencent";
+import { symbolToTencent } from "@/lib/stockUtils";
 
-// 腾讯行情API - 稳定免费接口（用于查询A股实时行情）
 const TENCENT_QUOTE = "https://qt.gtimg.cn/q";
 
-function symbolToTencentCode(symbol: string): string {
-  const upper = symbol.toUpperCase();
-  const code = upper.replace(/\D/g, "");
-  const prefix = code.startsWith("6") || code.startsWith("9") ? "sh" : "sz";
-  return `${prefix}${code}`;
-}
-
-/** 腾讯行情CSV字段:
- *  [1]=名称 [2]=代码 [3]=现价 [4]=昨收 [5]=今开
- *  [6]=成交量(手) ... [32]=涨跌额 [33]=涨跌幅(%) [34]=最高 [35]=最低
- */
 function parseTencentQuote(raw: string): Record<string, any> | null {
   if (!raw || !raw.includes("~")) return null;
   const parts = raw.split("~");
@@ -42,13 +31,16 @@ export async function GET(request: Request) {
 
   const symbols = symbolsParam.split(",").map((s) => s.trim()).filter(Boolean);
 
+  if (symbols.length === 0) {
+    return NextResponse.json({ results: [] });
+  }
+
   try {
-    const codes = symbols.map(symbolToTencentCode).join(",");
+    const codes = symbols.map(symbolToTencent).join(",");
     const url = `${TENCENT_QUOTE}=${codes}`;
 
     const text = await fetchTencentAsGBK(url);
 
-    // 腾讯返回的是多行 `v_sh600519="...";\nv_sz000001="...";` 格式
     const lines = text.split("\n").filter(Boolean);
     const results = [];
 
