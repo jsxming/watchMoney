@@ -21,8 +21,8 @@ function parse(raw: string): Record<string, any> | null {
     name: p[1] || "",
     code: p[2] || "",
     price: parseFloat(p[3]) || 0,
-    change: parseFloat(p[31]) || 0,
-    changePercent: parseFloat(p[32]) || 0,
+    change: parseFloat(p[32]) || 0,
+    changePercent: parseFloat(p[33]) || 0,
   };
 }
 

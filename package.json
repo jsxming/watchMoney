@@ -30,6 +30,7 @@
     "eslint-config-next": "16.2.6",
     "less": "^4.6.4",
     "less-loader": "^13.0.0",
+    "sass": "^1.100.0",
     "style-loader": "^4.0.0",
     "typescript": "^5"
   }
