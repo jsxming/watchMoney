@@ -81,11 +81,28 @@ export function useStockGroups() {
     (groupId: string, symbol: string) => {
       setGroups((prev) =>
         prev.map((g) => {
-          if (g.id !== groupId) return g;
-          return {
-            ...g,
-            symbols: g.symbols.filter((s) => s !== symbol),
-          };
+          // 从指定分组移除
+          if (g.id === groupId) {
+            return {
+              ...g,
+              symbols: g.symbols.filter((s) => s !== symbol),
+            };
+          }
+          // 如果从"全部"移除，也要从所有其他分组移除
+          if (groupId === "all") {
+            return {
+              ...g,
+              symbols: g.symbols.filter((s) => s !== symbol),
+            };
+          }
+          // 如果从非"全部"分组移除，同时从"全部"分组也移除
+          if (g.id === "all") {
+            return {
+              ...g,
+              symbols: g.symbols.filter((s) => s !== symbol),
+            };
+          }
+          return g;
         })
       );
     },

@@ -274,11 +274,13 @@ export default function StockDashboard() {
                         const isUp = cp >= 0;
                         return (
                           <div key={sym} className={styles.stockItem}
-                            onClick={() => showChart(sym)}
                             style={{ borderBottom: idx < syms.length - 1 ? "1px solid #f5f5f5" : "none" }}
                           >
-                            <div className={styles.stockCode}>{sym}</div>
-                            <div className={styles.stockName}>{q?.name || sym}</div>
+                            <div onClick={() => showChart(sym)}>
+                              <div className={styles.stockName}>{q?.name || sym}</div>
+                              <div className={styles.stockCode}>{sym}</div>
+                            </div>
+
                             <div className={styles.stockPrice} style={{ color: level.border }}>
                               {q?.price != null ? q.price.toFixed(2) : "-"}
                             </div>

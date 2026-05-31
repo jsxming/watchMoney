@@ -314,7 +314,7 @@ export default function StockChart({
       width={'100vw'}
       footer={null}
       destroyOnHidden
-      styles={{ body: { padding: 0, height: "100vh" } }}
+      styles={{ body: { padding: 0, height: "75vh" } }}
     >
       {loading ? (
         <div className={cStyles.loadingContainer}>
@@ -365,48 +365,22 @@ export default function StockChart({
               />
             </Space>
           </div>
+          {/* ---- 底部指标面板（招商证券风格网格） ---- */}
+          <div className={cStyles.footerGrid}>
+            <DataItem label="开盘" value={data.open?.toFixed(2)} color={color} />
+            <DataItem label="最高" value={data.high?.toFixed(2)} color={C.up} />
+            <DataItem label="最低" value={data.low?.toFixed(2)} color={C.down} />
+            <DataItem label="昨收" value={data.previousClose != null ? Number(data.previousClose).toFixed(2) : data.priceData[0]?.close?.toFixed(2)} />
+            <DataItem label="振幅" value={data.amplitude != null ? `${data.amplitude.toFixed(2)}%` : "-"} />
+            <DataItem label="换手率" value={data.turnoverRate != null ? `${data.turnoverRate.toFixed(2)}%` : "-"} />
+          </div>
 
           {/* ---- K线图表 ---- */}
           <div className={cStyles.chartContainer}>
             <div ref={containerRef} className={cStyles.chartInner} />
           </div>
 
-          {/* ---- 底部指标面板（招商证券风格网格） ---- */}
-          <div className={cStyles.footerGrid}>
-            <DataItem label="开盘" value={data.open?.toFixed(2)} color={color} />
-            <DataItem
-              label="最高"
-              value={data.high?.toFixed(2)}
-              color={C.up}
-            />
-            <DataItem
-              label="最低"
-              value={data.low?.toFixed(2)}
-              color={C.down}
-            />
-            <DataItem
-              label="昨收"
-              value={
-                data.previousClose != null
-                  ? Number(data.previousClose).toFixed(2)
-                  : data.priceData[0]?.close?.toFixed(2)
-              }
-            />
-            <DataItem
-              label="振幅"
-              value={
-                data.amplitude != null ? `${data.amplitude.toFixed(2)}%` : "-"
-              }
-            />
-            <DataItem
-              label="换手率"
-              value={
-                data.turnoverRate != null
-                  ? `${data.turnoverRate.toFixed(2)}%`
-                  : "-"
-              }
-            />
-          </div>
+
         </div>
       ) : (
         <div style={{ textAlign: "center", padding: 120, color: "#999" }}>
