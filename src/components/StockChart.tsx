@@ -106,6 +106,7 @@ export default function StockChart({
         `/api/stocks/history?symbol=${symbol}&range=${range}`
       );
       const d = await res.json();
+      console.log("Fetched stock history data:", d);
       if (d?.error) {
         setError(d.error);
         setData(null);
@@ -288,6 +289,36 @@ export default function StockChart({
     { label: "MA60", color: C.ma60 },
   ];
 
+  // ── 被选中（鼠标悬浮）的数据点，默认取最新一条 ──
+  const lastPoint = data?.priceData?.[data.priceData.length - 1];
+  const [hoverPoint, setHoverPoint] = useState<typeof lastPoint | null>(null);
+  const displayPoint = hoverPoint ?? lastPoint;
+
+  // 注册 crosshair 移动监听
+  useEffect(() => {
+    if (!chartRef.current || !data?.priceData) return;
+    const chart = chartRef.current;
+    const priceData = data.priceData;
+
+    const handler = (param: any) => {
+      if (param?.time && param.seriesData) {
+        // 从各 series 中找到当前时间点的数据
+        const candleData = param.seriesData?.candlestick;
+        if (candleData && priceData) {
+          const found = priceData.find((p: any) => toTime(p.time) === candleData.time);
+          if (found) setHoverPoint(found);
+        }
+      } else {
+        setHoverPoint(null); // 鼠标离开图表区域，回到默认
+      }
+    };
+
+    chart.subscribeCrosshairMove(handler);
+    return () => chart.unsubscribeCrosshairMove(handler);
+  }, [data]);
+
+  const dp = displayPoint;
+  console.log(data, '----------------------------------')
   return (
     <Modal
       title={
@@ -365,14 +396,14 @@ export default function StockChart({
               />
             </Space>
           </div>
-          {/* ---- 底部指标面板（招商证券风格网格） ---- */}
+          {/* ---- 底部指标面板（动态响应 crosshair） ---- */}
           <div className={cStyles.footerGrid}>
-            <DataItem label="开盘" value={data.open?.toFixed(2)} color={color} />
-            <DataItem label="最高" value={data.high?.toFixed(2)} color={C.up} />
-            <DataItem label="最低" value={data.low?.toFixed(2)} color={C.down} />
-            <DataItem label="昨收" value={data.previousClose != null ? Number(data.previousClose).toFixed(2) : data.priceData[0]?.close?.toFixed(2)} />
-            <DataItem label="振幅" value={data.amplitude != null ? `${data.amplitude.toFixed(2)}%` : "-"} />
-            <DataItem label="换手率" value={data.turnoverRate != null ? `${data.turnoverRate.toFixed(2)}%` : "-"} />
+            <DataItem label="开盘" value={dp?.open?.toFixed(2)} color={color} />
+            <DataItem label="最高" value={dp?.high?.toFixed(2)} color={C.up} />
+            <DataItem label="最低" value={dp?.low?.toFixed(2)} color={C.down} />
+            <DataItem label="收盘" value={dp?.close?.toFixed(2)} />
+            <DataItem label="成交量" value={dp?.volume?.toLocaleString()} />
+            <DataItem label="时间" value={dp?.time?.slice(0,10)} />
           </div>
 
           {/* ---- K线图表 ---- */}
