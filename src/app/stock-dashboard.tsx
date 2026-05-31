@@ -68,6 +68,21 @@ export default function StockDashboard() {
   const [searching, setSearching] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+
+  // ── 选中默认分组（第一个非all分组，或null） ──
+  const userGroups = useMemo(() => groups.filter((g) => g.id !== "all"), [groups]);
+  const targetGroup = useMemo(
+    () => groups.find((g) => g.id === selectedGroupId) || userGroups[0] || null,
+    [groups, selectedGroupId, userGroups]
+  );
+
+  // ── 默认选中第一个分组 ──
+  useEffect(() => {
+    if (loaded && userGroups.length > 0 && !selectedGroupId) {
+      setSelectedGroupId(userGroups[0].id);
+    }
+  }, [loaded, userGroups, selectedGroupId]);
 
   // ── 收集所有分组的股票（去重） ──
   const allSymbols = useMemo(
@@ -123,10 +138,14 @@ export default function StockDashboard() {
     }, 300);
   }, []);
 
-  // ── 添加股票到"全部"分组 ──
+  // ── 添加股票到选中的目标分组 ──
   const handleAddStock = (symbol: string, name: string) => {
+    // 同时添加到"全部"和选中的分组
     addSymbolToAll(symbol, name);
-    message.success(`已添加 ${symbol}`);
+    if (targetGroup && targetGroup.id !== "all") {
+      addSymbolToGroup(targetGroup.id, symbol, name);
+    }
+    message.success(`已添加 ${symbol} 到 ${targetGroup?.name ?? "全部"}`);
     setSearchText("");
     setSearchResults([]);
   };
@@ -158,7 +177,6 @@ export default function StockDashboard() {
     setChartVisible(true);
   };
 
-  const userGroups = groups.filter((g) => g.id !== "all");
 
   return (
     <Layout style={{ minHeight: "100vh", background: "#f5f5f5" }}>
@@ -181,8 +199,26 @@ export default function StockDashboard() {
         {/* ── 搜索结果 ── */}
         {searchText && (
           <div style={{ marginBottom: 16, padding: "12px 16px", background: "#fff", borderRadius: 8, border: "1px solid #f0f0f0" }}>
-            <div style={{ fontSize: 13, color: "#888", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
-              搜索结果 {searching && <Spin size="small" />}
+            <div style={{ fontSize: 13, color: "#888", marginBottom: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span>添加到分组：</span>
+              {userGroups.map((g) => (
+                <Tag
+                  key={g.id}
+                  color={selectedGroupId === g.id ? g.color : undefined}
+                  style={{
+                    cursor: "pointer",
+                    padding: "2px 10px",
+                    fontSize: 12,
+                    border: selectedGroupId === g.id ? `2px solid ${g.color}` : undefined,
+                  }}
+                  onClick={() => setSelectedGroupId(g.id)}
+                >
+                  {g.name}
+                </Tag>
+              ))}
+              <span style={{ marginLeft: "auto" }}>
+                搜索结果 {searching && <Spin size="small" />}
+              </span>
             </div>
             {searchResults.length === 0 && !searching ? (
               <Empty description="未找到匹配的股票" image={Empty.PRESENTED_IMAGE_SIMPLE} />
