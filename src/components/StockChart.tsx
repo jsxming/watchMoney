@@ -16,6 +16,7 @@ import {
   type Time,
   CrosshairMode,
 } from "lightweight-charts";
+import cStyles from "./StockChart.module.less";
 import type { StockHistory } from "@/types/stock";
 
 interface StockChartProps {
@@ -74,25 +75,9 @@ function DataItem({
   color?: string;
 }) {
   return (
-    <div
-      style={{
-        padding: "4px 8px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-      }}
-    >
-      <span style={{ color: "#999", marginBottom: 2, fontSize: 11 }}>
-        {label}
-      </span>
-      <span
-        style={{
-          color: color ?? "#333",
-          fontWeight: 600,
-          fontVariantNumeric: "tabular-nums",
-          fontSize: 13,
-        }}
-      >
+    <div className={cStyles.dataItem}>
+      <span className={cStyles.dataLabel}>{label}</span>
+      <span className={cStyles.dataValue} style={{ color: color ?? "#333" }}>
         {value ?? "-"}
       </span>
     </div>
@@ -326,74 +311,38 @@ export default function StockChart({
       }
       open={visible}
       onCancel={onClose}
-      width={960}
+      width={'100vw'}
       footer={null}
       destroyOnHidden
-      styles={{ body: { padding: 0 } }}
+      styles={{ body: { padding: 0, height: "100vh" } }}
     >
       {loading ? (
-        <div style={{ textAlign: "center", padding: 120 }}>
+        <div className={cStyles.loadingContainer}>
           <Spin size="large" />
-          <div style={{ marginTop: 16, color: "#999" }}>加载K线数据中…</div>
+          <div className={cStyles.loadingText}>加载K线数据中…</div>
         </div>
       ) : error ? (
-        <div style={{ textAlign: "center", padding: 120, color: "#999" }}>
-          {error}
-        </div>
+        <div className={cStyles.errorContainer}>{error}</div>
       ) : data ? (
         <div>
           {/* ---- 头部：价格 + 均线图例 + 周期切换 ---- */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "12px 20px 0",
-            }}
-          >
+          <div className={cStyles.headerRow}>
             <div>
-              <span
-                style={{
-                  fontSize: 28,
-                  fontWeight: 700,
-                  color,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
+              <span style={{ fontSize: 28, fontWeight: 700, color, fontVariantNumeric: "tabular-nums" }}>
                 {data.currentPrice?.toFixed(2) ?? "-"}
               </span>
-              <span
-                style={{
-                  color,
-                  fontSize: 14,
-                  marginLeft: 12,
-                  fontWeight: 500,
-                }}
-              >
-                {isPositive ? "+" : ""}
-                {safeCv.toFixed(2)}
+              <span style={{ color, fontSize: 14, marginLeft: 12, fontWeight: 500 }}>
+                {isPositive ? "+" : ""}{safeCv.toFixed(2)}
               </span>
               <span style={{ color, fontSize: 14, marginLeft: 4 }}>
-                {isPositive ? "+" : ""}
-                {(safeCp * 100).toFixed(2)}%
+                {isPositive ? "+" : ""}{(safeCp * 100).toFixed(2)}%
               </span>
             </div>
-
             <Space>
-              {/* 均线图例 */}
               <Space size={14}>
                 {maLegends.map((m) => (
-                  <span key={m.label} style={{ fontSize: 12, color: "#888" }}>
-                    <span
-                      style={{
-                        display: "inline-block",
-                        width: 16,
-                        height: 3,
-                        background: m.color,
-                        marginRight: 4,
-                        verticalAlign: "middle",
-                      }}
-                    />
+                  <span key={m.label} className={cStyles.maLegend}>
+                    <span className={cStyles.maLine} style={{ background: m.color }} />
                     {m.label}
                   </span>
                 ))}
@@ -426,16 +375,7 @@ export default function StockChart({
           </div>
 
           {/* ---- 底部指标面板（招商证券风格网格） ---- */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(6, 1fr)",
-              gap: 0,
-              borderTop: "1px solid #f0f0f0",
-              background: "#fafafa",
-              padding: "8px 16px",
-            }}
-          >
+          <div className={cStyles.footerGrid}>
             <DataItem label="开盘" value={data.open?.toFixed(2)} color={color} />
             <DataItem
               label="最高"
