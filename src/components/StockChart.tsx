@@ -63,7 +63,7 @@ function calcMA(arr: number[], period: number): (number | null)[] {
   return r;
 }
 
-/** 数据项展示 */
+/** 数据项展示组件（招商证券底部网格风格） */
 function DataItem({
   label,
   value,
@@ -146,6 +146,7 @@ export default function StockChart({
   useEffect(() => {
     if (!visible || !data || !containerRef.current) return;
 
+    // 销毁旧图表
     if (chartRef.current) {
       chartRef.current.remove();
       chartRef.current = null;
@@ -265,6 +266,7 @@ export default function StockChart({
     addMA(ma20, C.ma20);
     addMA(ma60, C.ma60);
 
+    // 自适应显示范围
     chart.timeScale().fitContent();
 
     // ResizeObserver
@@ -292,11 +294,11 @@ export default function StockChart({
   const cv = data?.change ?? 0;
   const cp = data?.changePercent ?? 0;
 
-  const maColors = [
-    { l: "MA5", c: C.ma5 },
-    { l: "MA10", c: C.ma10 },
-    { l: "MA20", c: C.ma20 },
-    { l: "MA60", c: C.ma60 },
+  const maLegends = [
+    { label: "MA5", color: C.ma5 },
+    { label: "MA10", color: C.ma10 },
+    { label: "MA20", color: C.ma20 },
+    { label: "MA60", color: C.ma60 },
   ];
 
   return (
@@ -338,7 +340,7 @@ export default function StockChart({
         </div>
       ) : data ? (
         <div>
-          {/* ---- 头部价格 + 均线图例 + 周期 ---- */}
+          {/* ---- 头部：价格 + 均线图例 + 周期切换 ---- */}
           <div
             style={{
               display: "flex",
@@ -376,20 +378,21 @@ export default function StockChart({
             </div>
 
             <Space>
+              {/* 均线图例 */}
               <Space size={14}>
-                {maColors.map((m) => (
-                  <span key={m.l} style={{ fontSize: 12, color: "#888" }}>
+                {maLegends.map((m) => (
+                  <span key={m.label} style={{ fontSize: 12, color: "#888" }}>
                     <span
                       style={{
                         display: "inline-block",
                         width: 16,
                         height: 3,
-                        background: m.c,
+                        background: m.color,
                         marginRight: 4,
                         verticalAlign: "middle",
                       }}
                     />
-                    {m.l}
+                    {m.label}
                   </span>
                 ))}
               </Space>

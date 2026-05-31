@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchTencentAsGBK } from "@/lib/tencent";
 
 // 腾讯行情API - 稳定免费接口（用于查询A股实时行情）
 const TENCENT_QUOTE = "https://qt.gtimg.cn/q";
@@ -10,11 +11,9 @@ function symbolToTencentCode(symbol: string): string {
   return `${prefix}${code}`;
 }
 
-/**
- * 解析腾讯行情返回的 CSV 格式
- * 腾讯返回: v_sh600519="1~贵州茅台~600519~...~f2~f3~f4~f5~...";
- * 字段索引: 1=Name, 2=Code, 3=CurrentPrice, 4=PreviousClose, 5=Open,
- *          6=... 32=changePercent, 33=change, 34=High, 35=Low, 36=...
+/** 腾讯行情CSV字段:
+ *  [1]=名称 [2]=代码 [3]=现价 [4]=昨收 [5]=今开
+ *  [6]=成交量(手) ... [32]=涨跌额 [33]=涨跌幅(%) [34]=最高 [35]=最低
  */
 function parseTencentQuote(raw: string): Record<string, any> | null {
   if (!raw || !raw.includes("~")) return null;
@@ -26,10 +25,10 @@ function parseTencentQuote(raw: string): Record<string, any> | null {
     previousClose: parseFloat(parts[4]) || 0,
     open: parseFloat(parts[5]) || 0,
     volume: parseInt(parts[6]?.replace(/,/g, "") || "0", 10) || 0,
+    change: parseFloat(parts[31]) || 0,
     changePercent: parseFloat(parts[32]) || 0,
-    change: parseFloat(parts[33]) || 0,
-    dayHigh: parseFloat(parts[34]) || 0,
-    dayLow: parseFloat(parts[35]) || 0,
+    dayHigh: parseFloat(parts[33]) || 0,
+    dayLow: parseFloat(parts[34]) || 0,
   };
 }
 
@@ -47,11 +46,7 @@ export async function GET(request: Request) {
     const codes = symbols.map(symbolToTencentCode).join(",");
     const url = `${TENCENT_QUOTE}=${codes}`;
 
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      signal: AbortSignal.timeout(5000),
-    });
-    const text = await res.text();
+    const text = await fetchTencentAsGBK(url);
 
     // 腾讯返回的是多行 `v_sh600519="...";\nv_sz000001="...";` 格式
     const lines = text.split("\n").filter(Boolean);

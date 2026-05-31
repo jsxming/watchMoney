@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchTencentAsGBK } from "@/lib/tencent";
 
 // 腾讯行情API（实时报价）
 const TENCENT_QUOTE = "https://qt.gtimg.cn/q";
@@ -20,17 +21,20 @@ const RANGE_MAP: Record<string, { tencent: string; limit: number; label: string 
   "monthly":  { tencent: "month", limit: 60,  label: "月K" },
 };
 
-/** 从腾讯行情 CSV 解析实时行情数据 */
+/** 腾讯行情CSV字段:
+ *  [1]=名称 [3]=现价 [4]=昨收 [5]=今开
+ *  [32]=涨跌额 [33]=涨跌幅(%) [34]=最高 [35]=最低
+ */
 function parseTencentQuote(raw: string): Record<string, any> | null {
   if (!raw || !raw.includes("~")) return null;
   const parts = raw.split("~");
   return {
     name: parts[1] || "",
     price: parseFloat(parts[3]) || 0,
+    change: parseFloat(parts[31]) || 0,
     changePercent: parseFloat(parts[32]) || 0,
-    change: parseFloat(parts[33]) || 0,
-    dayHigh: parseFloat(parts[34]) || 0,
-    dayLow: parseFloat(parts[35]) || 0,
+    dayHigh: parseFloat(parts[33]) || 0,
+    dayLow: parseFloat(parts[34]) || 0,
   };
 }
 
@@ -87,11 +91,7 @@ export async function GET(request: Request) {
 
     const currentQuoteUrl = `${TENCENT_QUOTE}=${tsCode}`;
     try {
-      const qRes = await fetch(currentQuoteUrl, {
-        headers: { "User-Agent": "Mozilla/5.0" },
-        signal: AbortSignal.timeout(5000),
-      });
-      const text = await qRes.text();
+      const text = await fetchTencentAsGBK(currentQuoteUrl);
       const match = text.match(/v_[a-z0-9]+="(.+?)";?$/);
       if (match) {
         const q = parseTencentQuote(match[1]);
