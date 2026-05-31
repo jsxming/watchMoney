@@ -411,7 +411,7 @@ export default function StockDashboard() {
         <Card
           size="small"
           style={{ marginBottom: 16 }}
-          bodyStyle={{ padding: "8px 16px" }}
+          styles={{ body: { padding: "8px 16px" } }}
         >
           <Space wrap>
             <FolderOpenOutlined style={{ fontSize: 16, color: "#1677ff" }} />
@@ -462,15 +462,17 @@ export default function StockDashboard() {
                   }
                   precision={2}
                   suffix="%"
-                  valueStyle={{
-                    fontSize: 16,
-                    color:
-                      activeSymbols.reduce((sum, sym) => {
-                        const q = quotes[sym];
-                        return sum + (q?.changePercent ?? 0);
-                      }, 0) >= 0
-                        ? "#22c55e"
-                        : "#ef4444",
+                  styles={{
+                    content: {
+                      fontSize: 16,
+                      color:
+                        activeSymbols.reduce((sum, sym) => {
+                          const q = quotes[sym];
+                          return sum + (q?.changePercent ?? 0);
+                        }, 0) >= 0
+                          ? "#22c55e"
+                          : "#ef4444",
+                    },
                   }}
                   prefix={
                     activeSymbols.reduce((sum, sym) => {
@@ -491,7 +493,7 @@ export default function StockDashboard() {
           {activeSymbols.length === 0 ? (
             <Empty
               description={
-                <Space direction="vertical" align="center">
+                <Space orientation="vertical" align="center">
                   <Text type="secondary">暂无股票，请在上方搜索并添加</Text>
                 </Space>
               }

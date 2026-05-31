@@ -59,6 +59,8 @@ export default function StockChart({ symbol, visible, onClose }: StockChartProps
 
   const isPositive = (data?.change ?? 0) >= 0;
   const color = isPositive ? "#22c55e" : "#ef4444";
+  const changeVal = data?.change ?? 0;
+  const changePct = data?.changePercent ?? 0;
 
   return (
     <Modal
@@ -76,7 +78,7 @@ export default function StockChart({ symbol, visible, onClose }: StockChartProps
       onCancel={onClose}
       width={800}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       {loading ? (
         <div style={{ textAlign: "center", padding: 80 }}>
@@ -94,14 +96,14 @@ export default function StockChart({ symbol, visible, onClose }: StockChartProps
           >
             <div>
               <Statistic
-                value={data.currentPrice}
+                value={data?.currentPrice ?? 0}
                 precision={2}
                 suffix={isPositive ? <CaretUpOutlined /> : <CaretDownOutlined />}
-                valueStyle={{ color }}
+                styles={{ content: { color } }}
               />
               <span style={{ color, fontSize: 14, marginLeft: 8 }}>
                 {isPositive ? "+" : ""}
-                {data.change.toFixed(2)} ({(data.changePercent * 100).toFixed(2)}%)
+                {changeVal.toFixed(2)} ({(changePct * 100).toFixed(2)}%)
               </span>
             </div>
             <Segmented
@@ -138,7 +140,7 @@ export default function StockChart({ symbol, visible, onClose }: StockChartProps
                     domain={["auto", "auto"]}
                     stroke="#888"
                     fontSize={12}
-                    tickFormatter={(v: number) => v.toFixed(0)}
+                    tickFormatter={(v: number) => v?.toFixed(0) ?? ""}
                   />
                   <Tooltip
                     labelFormatter={(label) => formatTime(label as string)}
